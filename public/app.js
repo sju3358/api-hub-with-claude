@@ -13,9 +13,22 @@ const renderCard = (p) => {
   }
   const c = cards.get(p.id);
   c.title.textContent = p.name;
+  c.text = [p.name, p.id, ...Object.values(p.server.ports), ...Object.values(p.server.fixedPorts)].join(" ").toLowerCase();
   c.overview.update(p);
   return c.node;
 };
+
+// 띄어 쓴 검색어는 모두 들어 있는 프로젝트만 보여준다
+const applySearch = () => {
+  const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const all = [...cards.values()].filter((c) => c.node.isConnected);
+  for (const c of all) c.node.hidden = !words.every((w) => c.text.includes(w));
+  const found = all.filter((c) => !c.node.hidden).length;
+  $("count").textContent = words.length ? `${all.length}개 중 ${found}개` : `${all.length}개`;
+  $("empty").hidden = found > 0;
+  $("empty").textContent = all.length ? "검색 결과가 없습니다." : "등록된 프로젝트가 없습니다.";
+};
+$("search").addEventListener("input", applySearch);
 
 async function refresh() {
   try {
@@ -24,7 +37,7 @@ async function refresh() {
     const nodes = data.projects.map(renderCard);
     const shown = [...$("projects").children];
     if (nodes.length !== shown.length || nodes.some((n, i) => n !== shown[i])) $("projects").replaceChildren(...nodes);
-    $("empty").hidden = data.projects.length > 0;
+    applySearch();
   } catch {
     showNotice(["허브에 연결할 수 없습니다. 잠시 뒤 다시 시도합니다."]);
   }

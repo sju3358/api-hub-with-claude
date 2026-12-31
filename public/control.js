@@ -20,14 +20,14 @@ const conflictText = (c) => {
   return `${port}: 다른 프로그램이 사용 중입니다.`;
 };
 
-const linkRow = (label, url, note, active = true) => el("div", { class: "link-row" },
+const linkRow = (label, url, note, { active = true, text = url } = {}) => el("div", { class: "link-row" },
   el("div", { class: "label" }, label),
-  url ? el("div", { class: "link" }, active ? el("a", { href: url, title: url }, url) : el("span", { class: "address" }, url), copyButton(url)) : el("div", { class: "muted" }, "없음"),
+  url ? el("div", { class: "link" }, active ? el("a", { href: url, title: url }, text) : el("span", { class: "address" }, text), copyButton(url)) : el("div", { class: "muted" }, "없음"),
   note ? el("div", { class: "note" }, note) : null,
 );
 
 export const projectOverview = (id, refresh, { compact = false } = {}) => {
-  // 목록에서는 여러 프로젝트가 한 화면에 들어오게 가장 최근 변경 1개만 보여준다
+  // 목록에서는 한 줄로 보이도록 짧은 이름을 쓰고 가장 최근 변경 1개만 보여준다
   const limit = compact ? 1 : 5;
   const usage = el("span", { class: "usage-text" });
   const links = el("div", { class: "links" });
@@ -81,9 +81,10 @@ export const projectOverview = (id, refresh, { compact = false } = {}) => {
   const inUse = (what) => confirm(`다른 사람이 쓰고 있을 수 있습니다. ${what}`);
 
   const actions = (s) => {
-    const toggle = button(log.hidden ? "로그 보기" : "로그 닫기", async () => {
+    const logLabel = () => (log.hidden ? (compact ? "로그" : "로그 보기") : "로그 닫기");
+    const toggle = button(logLabel(), async () => {
       log.hidden = !log.hidden;
-      toggle.textContent = log.hidden ? "로그 보기" : "로그 닫기";
+      toggle.textContent = logLabel();
       await loadLog();
       log.scrollTop = log.scrollHeight;
     });
@@ -106,7 +107,7 @@ export const projectOverview = (id, refresh, { compact = false } = {}) => {
       ];
     }
     return [
-      ...Object.entries(MODES).filter(([mode]) => s.modes.includes(mode)).map(([mode, label]) => button(`${label}로 켜기`, () => start(mode), { class: mode === "mock" ? "btn primary" : "btn", disabled: s.configErrors.length > 0 })),
+      ...Object.entries(MODES).filter(([mode]) => s.modes.includes(mode)).map(([mode, label]) => button(compact ? `${label.replace(" 모드", "")} 켜기` : `${label}로 켜기`, () => start(mode), { class: mode === "mock" ? "btn primary" : "btn", disabled: s.configErrors.length > 0 })),
       s.state === "failed" ? toggle : null,
     ];
   };
@@ -136,8 +137,8 @@ export const projectOverview = (id, refresh, { compact = false } = {}) => {
     const names = Object.entries(ports).map(([k, v]) => `${PORT_NAMES[k] ?? k} ${v}`).join(", ");
     const note = (parts) => (parts.some(Boolean) ? parts : null);
     return [
-      linkRow("명세 원본", spec, spec ? null : "하네스에서 명세를 게시하면 표시됩니다."),
-      linkRow("서버 주소", server, note([names && !compact ? `포트 ${names}` : null, on || compact ? null : names ? " (서버를 켜면 접속할 수 있습니다)" : null, temporary ? el("strong", { class: "problem" }, " 임시 포트라 평소와 주소가 다릅니다. FE 앱의 API 주소도 바꾸세요.") : null]), on),
+      linkRow("명세 원본", spec, spec || compact ? null : "하네스에서 명세를 게시하면 표시됩니다.", compact ? { text: "openapi.json" } : {}),
+      linkRow("서버 주소", server, note([names && !compact ? `포트 ${names}` : null, on || compact ? null : names ? " (서버를 켜면 접속할 수 있습니다)" : null, temporary ? el("strong", { class: "problem" }, " 임시 포트라 평소와 주소가 다릅니다. FE 앱의 API 주소도 바꾸세요.") : null]), { active: on, ...(compact && server && { text: new URL(server).host }) }),
     ];
   };
 

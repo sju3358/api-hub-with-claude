@@ -8,15 +8,22 @@
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
-<body>
+<body class="wide">
   <header class="bar">
     <h1>API 허브</h1>
     <dl id="system" class="usage" aria-label="PC 리소스 사용량"></dl>
   </header>
   <main>
     <div id="notice" class="notice" role="alert" hidden></div>
-    <ul id="projects" class="projects"></ul>
-    <p id="empty" class="muted" hidden>등록된 프로젝트가 없습니다.</p>
+    <div class="search">
+      <input id="search" type="search" placeholder="프로젝트 이름, ID, 포트로 검색" aria-label="프로젝트 검색" autocomplete="off">
+      <span id="count" class="muted" role="status"></span>
+    </div>
+    <div class="list">
+      <div class="list-head" aria-hidden="true"><span>프로젝트</span><span>명세 원본</span><span>서버 주소</span><span>최근 변경</span><span>상태와 모드</span></div>
+      <ul id="projects" class="projects"></ul>
+    </div>
+    <p id="empty" class="muted" hidden></p>
   </main>
 </body>
 </html>
