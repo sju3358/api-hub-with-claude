@@ -69,6 +69,7 @@
 - 4단계 완료. `npm test` 43개 통과(샘플 백엔드를 실제로 켜고 끔). Java 17로 설정한 임시 Spring 프로젝트의 JDK 25 빌드·실행과, 브라우저에서 켜기·Try it out·에러 지정·끄기를 확인.
 - 5-2 완료. 서비스로 실행 중인 허브에서 임시 Spring 프로젝트의 빌드·실행·종료 확인. 허브 코드를 고치면 관리자 권한으로 `Restart-Service api-hub`가 필요하다.
 - Socket.IO 명세 추가: `openapi.json`의 `x-socket-io`에 적고(하네스 `docs/rules/api-spec.md`), 허브는 `Socket.IO` 탭과 변경일에 표시한다. 명세 원본 링크 하나로 REST와 함께 전달된다. `npm test` 46개, 하네스 `api-test.mjs` 55개 통과.
+- SSE는 `API 명세` 탭에서도 테스트할 수 있다. 자동 등록은 Mock 모드와 API 모드를 함께 넣는다.
 - Mock 모드 자동 등록과 `실시간` 탭(SSE·Socket.IO 테스트) 추가. 실제 Socket.IO 서버와 브라우저로 연결, 받기, 보내기, 응답 확인.
 - 허브 경로(`git config --global harness.apiHubPath`)는 아직 저장하지 않았다. 사용자가 나중에 설정한다. 첫 게시 전에 필요하다.
 - 다음: 3단계는 사용자가 요청할 때까지 보류.

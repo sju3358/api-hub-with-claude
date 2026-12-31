@@ -61,11 +61,11 @@ git config --global harness.apiHubPath <이 저장소의 절대 경로>
 
 ### 서버 켜기 설정
 
-`docs/project.md`에 Mock 실행 명령이 있으면 게시할 때 포트와 Mock 모드 켜기 설정이 자동으로 등록됩니다(`auto: true`). 게시할 때마다 최신 값으로 바뀌므로 직접 고치려면 `auto`를 지웁니다. API 모드는 자동으로 등록하지 않습니다. 직접 설정할 때는 `projects.local.json`에 아래 항목을 적습니다. 전체 예시는 [projects.example.json](projects.example.json)에 있습니다.
+`docs/project.md`에 Mock 실행 명령이 있으면 게시할 때 포트와 켜기 설정(Mock 모드, API 모드)이 자동으로 등록됩니다(`auto: true`). 게시할 때마다 최신 값으로 바뀌므로 직접 고치려면 `auto`를 지웁니다. API 모드는 프로젝트의 설정 파일에 적힌 DB와 장비에 그대로 연결합니다. 직접 설정할 때는 `projects.local.json`에 아래 항목을 적습니다. 전체 예시는 [projects.example.json](projects.example.json)에 있습니다.
 
 | 항목 | 설명 |
 | --- | --- |
-| `modes` | 켤 수 있는 모드. `api`는 **실제 장비나 운영 시스템에 연결되지 않는 것을 확인한 뒤** 추가합니다 |
+| `modes` | 켤 수 있는 모드(`mock`, `api`). 막을 모드는 뺍니다 |
 | `ports` | `http`는 필수입니다. 숫자만 적으면 `SERVER_PORT`로 전달합니다. `{ "port": 8011, "env": "SOCKET_PORT" }`처럼 환경 변수 이름을 정할 수 있고, `http` 외의 포트에 `env`가 없으면 바꿀 수 없는 포트로 봅니다 |
 | `type` | `spring-gradle`이면 빌드·실행 명령이 자동으로 정해집니다. JDK 25로 빌드하며, 하위 모듈은 `module`에 적습니다 |
 | `build`, `run` | 다른 스택의 명령. 문자열 배열로 적습니다. `run`은 명령 한 줄로도 적을 수 있고, `build`는 생략할 수 있습니다 |

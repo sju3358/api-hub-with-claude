@@ -59,17 +59,37 @@ const renderChanges = (p) => {
   );
 };
 
+// Swagger UI의 Try it out은 끝나지 않는 응답을 보여주지 못하므로, SSE API에는 연결 테스트를 대신 넣는다
+const ssePlugin = (testers) => ({ React }) => ({
+  wrapComponents: {
+    operation: (Original) => (props) => {
+      const { operation } = props;
+      const isStream = testers.has(`${operation.get("method")} ${operation.get("path")}`);
+      return React.createElement(Original, isStream ? { ...props, operation: operation.set("allowTryItOut", false) } : props);
+    },
+    responses: (Original) => (props) => {
+      const tester = testers.get(`${props.method} ${props.path}`);
+      if (!tester) return React.createElement(Original, props);
+      return React.createElement("div", null,
+        React.createElement("div", { className: "sse-test", ref: (node) => node?.append(tester) }),
+        React.createElement(Original, props));
+    },
+  },
+});
+
 // 실시간 화면은 SSE나 Socket.IO가 있는 프로젝트에서만 불러온다
 const renderRealtime = async (spec, base) => {
   const streams = METHODS.flatMap((m) => Object.entries(spec.paths ?? {}).filter(([, item]) => Object.values(item[m]?.responses ?? {}).some((r) => r.content?.["text/event-stream"])).map(([path, item]) => ({ path, method: m, op: item[m] })));
-  if (!streams.length && !spec["x-socket-io"]) return;
+  if (!streams.length && !spec["x-socket-io"]) return [];
   $("tabs").querySelector('[data-tab="socket"]').hidden = false;
   try {
-    const { realtimePanel } = await import("./realtime.js");
+    const { realtimePanel, streamTester } = await import("./realtime.js");
     $("socket").replaceChildren(...realtimePanel({ id, spec, streams, base: `/proxy/${id}${base}`, isRunning: () => running }));
+    return [ssePlugin(new Map(streams.map((s) => [`${s.method} ${s.path}`, streamTester(s, `/proxy/${id}${base}`, () => running)])))];
   } catch (e) {
     console.error(e);
     $("socket").textContent = "실시간 화면을 불러오지 못했습니다. 허브 서비스를 재시작한 뒤 새로고침하세요.";
+    return [];
   }
 };
 
@@ -92,7 +112,7 @@ const renderSpec = async (p) => {
   // 호출 주소는 명세의 값 대신 허브가 정한다. 허브가 실행 중인 서버의 현재 포트로 전달한다
   const base = new URL(spec.servers?.[0]?.url ?? "/", location.origin).pathname.replace(/\/$/, "");
   spec.servers = [{ url: `/proxy/${id}${base}` }];
-  await renderRealtime(spec, base);
+  const plugins = await renderRealtime(spec, base);
   const statuses = new Set();
   for (const item of Object.values(spec.paths ?? {})) {
     delete item.servers;
@@ -105,6 +125,7 @@ const renderSpec = async (p) => {
   $("mock-status").append(...[...statuses].sort().map((c) => el("option", { value: c }, `${c} 에러`)));
   window.SwaggerUIBundle({
     spec,
+    plugins,
     dom_id: "#swagger",
     validatorUrl: null,
     docExpansion: "list",

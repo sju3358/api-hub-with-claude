@@ -54,6 +54,7 @@ test("Mock 설정 자동 등록: 설계 단계에도 등록하고, 포트를 유
   assert.equal((await publish()).mockPort, 8030);
   assert.deepEqual(entryOf("live").ports, { http: { port: 8030, env: "PORT" }, socket: { port: 8031, env: "SOCKET_PORT" } });
   assert.equal(entryOf("live").run, mock.command);
+  assert.deepEqual([entryOf("live").modes, entryOf("live").env], [["mock", "api"], undefined]);
   assert.equal((await publish()).mockPort, undefined);
   assert.equal((await publish({ mock: { ...mock, env: { A: "1" } } })).mockPort, 8030);
   assert.deepEqual(entryOf("live").mockEnv, { A: "1" });

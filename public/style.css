@@ -1,4 +1,4 @@
-:root { --ink: #1c2733; --muted: #5b6875; --line: #d9dfe5; --bg: #f5f7f9; --accent: #0b6bcb; }
+:root { --ink: #1c2733; --muted: #46525e; --line: #d9dfe5; --bg: #f5f7f9; --accent: #0b6bcb; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Pretendard", "Malgun Gothic", system-ui, sans-serif; }
@@ -42,8 +42,16 @@ table { width: 100%; border-collapse: collapse; }
 .event { padding: 12px 0; border-top: 1px solid var(--line); }
 .event summary { cursor: pointer; }
 .event h3 { margin: 14px 0 4px; font-size: 15px; }
+.log.events { max-height: 480px; }
+.entry + .entry { margin-top: 10px; padding-top: 10px; border-top: 1px solid #3a4754; }
+.entry time { color: #b9c6d2; }
+.entry strong { color: #8fd0ff; }
+.tester .row + div { margin-top: 10px; }
+.connect .row + div { margin-top: 10px; }
+.sse-test { padding: 16px 20px; }
 .event pre { margin: 0; padding: 12px; background: var(--bg); overflow-x: auto; }
-.event textarea, .event input, .connect textarea { width: 100%; padding: 8px 10px; border: 1px solid #b7c1cb; border-radius: 6px; font: 13px/1.5 Consolas, "D2Coding", monospace; }
+.event textarea, .tester input, .connect textarea { width: 100%; padding: 8px 10px; border: 1px solid #b7c1cb; border-radius: 6px; color: var(--ink); font: 15px/1.6 Consolas, "D2Coding", monospace; }
+.event pre code, .event td code { font-size: 15px; }
 .connect { margin: 14px 0; }
 .connect label { display: block; margin-top: 10px; }
 .text { white-space: pre-line; }
@@ -69,7 +77,7 @@ table { width: 100%; border-collapse: collapse; }
 .btn.primary:hover:not(:disabled) { background: #0958a8; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .problem { color: #8a1c14; overflow-wrap: anywhere; }
-.log { max-height: 320px; margin: 10px 0 0; padding: 12px; overflow: auto; background: #18212b; color: #dfe6ec; border-radius: 6px; font: 13px/1.5 Consolas, "D2Coding", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.log { max-height: 320px; margin: 10px 0 0; padding: 12px; overflow: auto; background: #18212b; color: #fff; border-radius: 6px; font: 15px/1.6 Consolas, "D2Coding", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mock-error { display: inline-block; margin-bottom: 8px; }
 .mock-error select { margin-left: 6px; padding: 4px 8px; font: inherit; }
 #call { margin: 0 0 8px; }

@@ -1,6 +1,6 @@
 // 하네스가 실행하는 게시 명령. 허브 서버가 꺼져 있어도 동작
 // 표준 입력: { id, name, path, stage, branch, commit, openapi, readme, mock? }
-//   mock: { command, portEnv, socketPortEnv, env }. 있으면 Mock 모드 켜기 설정을 자동으로 등록
+//   mock: { command, portEnv, socketPortEnv, env }. 있으면 켜기 설정을 자동으로 등록. API 모드는 프로젝트 설정 파일 그대로 실행
 // 표준 출력: { registered, changed, mockPort } 또는 { error, detail }. 실패하면 exit 1
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -51,7 +51,7 @@ const configureMock = (config, entry, mock) => {
   const port = entry.ports?.http?.port ?? freePort(config.projects);
   const boot = /gradlew(?:\.bat)?\s.*?(?::([\w:-]+):)?boot(?:Jar|Run)\b/.exec(mock.command);
   for (const k of ["type", "module", "run"]) delete entry[k];
-  Object.assign(entry, { auto: true, modes: ["mock"], ports: { http: { port, env: mock.portEnv || "SERVER_PORT" } }, mockEnv: mock.env ?? {} });
+  Object.assign(entry, { auto: true, modes: ["mock", "api"], ports: { http: { port, env: mock.portEnv || "SERVER_PORT" } }, mockEnv: mock.env ?? {} });
   if (mock.socketPortEnv) entry.ports.socket = { port: port + 1, env: mock.socketPortEnv };
   if (boot && existsSync(join(entry.path, "gradlew.bat"))) Object.assign(entry, { type: "spring-gradle" }, boot[1] ? { module: boot[1] } : {});
   else entry.run = mock.command;

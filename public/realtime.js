@@ -2,7 +2,7 @@
 import { el, fieldRows } from "./common.js";
 
 const DIRECTIONS = { "server-to-client": "서버 → 클라이언트", "client-to-server": "클라이언트 → 서버" };
-const MAX_LINES = 200;
+const MAX_ENTRIES = 200;
 const NOT_RUNNING = "서버가 꺼져 있습니다. 먼저 서버를 켜세요.";
 
 const button = (label, onclick, props = {}) => {
@@ -11,18 +11,25 @@ const button = (label, onclick, props = {}) => {
   return b;
 };
 
+const pretty = (data) => {
+  try {
+    return JSON.stringify(typeof data === "string" ? JSON.parse(data) : data, null, 2);
+  } catch {
+    return data;
+  }
+};
+
 const createLogView = () => {
-  const node = el("pre", { class: "log", tabindex: "0", "aria-label": "주고받은 이벤트", hidden: true });
-  const lines = [];
+  const list = el("div", { class: "log events", tabindex: "0", "aria-label": "주고받은 이벤트" });
+  const node = el("div", { hidden: true }, el("div", { class: "row" }, button("기록 지우기", () => { list.replaceChildren(); node.hidden = true; })), list);
   return {
     node,
     add: (text, data) => {
-      lines.push(`${new Date().toLocaleTimeString("ko-KR", { hour12: false })} ${text}${data === undefined ? "" : ` ${typeof data === "string" ? data : JSON.stringify(data)}`}`);
-      if (lines.length > MAX_LINES) lines.shift();
-      const atEnd = node.hidden || node.scrollHeight - node.scrollTop - node.clientHeight < 30;
+      const atEnd = node.hidden || list.scrollHeight - list.scrollTop - list.clientHeight < 30;
       node.hidden = false;
-      node.textContent = lines.join("\n");
-      if (atEnd) node.scrollTop = node.scrollHeight;
+      list.append(el("div", { class: "entry" }, el("time", {}, new Date().toTimeString().slice(0, 8)), " ", el("strong", {}, text), data === undefined ? null : el("div", {}, pretty(data))));
+      if (list.childElementCount > MAX_ENTRIES) list.firstChild.remove();
+      if (atEnd) list.scrollTop = list.scrollHeight;
     },
   };
 };
@@ -58,7 +65,8 @@ const readStream = async (res, onEvent) => {
   }
 };
 
-const streamPanel = (spec, { path, method, op }, base, isRunning) => {
+// SSE 연결 테스트. API 명세 탭과 실시간 탭이 함께 쓴다
+export const streamTester = ({ path, method, op }, base, isRunning) => {
   const log = createLogView();
   const filled = path.replace(/\{([^}]+)\}/g, (all, name) => {
     const p = (op.parameters ?? []).find((x) => x.in === "path" && x.name === name);
@@ -86,11 +94,16 @@ const streamPanel = (spec, { path, method, op }, base, isRunning) => {
     toggle.textContent = "연결";
     return undefined;
   }, { class: "btn primary" });
+  return el("div", { class: "tester" }, input, el("div", { class: "row" }, toggle), log.node);
+};
+
+const streamPanel = (spec, stream, base, isRunning) => {
+  const { path, op } = stream;
   const events = Object.values(op.responses).flatMap((r) => Object.entries(r.content?.["text/event-stream"]?.["x-events"] ?? {}));
   return el("details", { class: "event" },
     el("summary", {}, el("span", { class: "tag" }, "SSE"), " ", el("code", {}, path), ` ${op.summary} `, el("span", { class: "muted" }, op.operationId)),
     el("p", { class: "text" }, op.description),
-    input, el("div", { class: "row" }, toggle), log.node,
+    streamTester(stream, base, isRunning),
     events.map(([name, e]) => [el("p", { class: "text" }, el("code", {}, name), ` ${e.description}`), payload(spec, "데이터", e)]),
   );
 };
