@@ -1,9 +1,30 @@
+import { serverPanel } from "./control.js";
 import { $, STAGES, el, formatDate, getJson, gitText, isRecent, poll, showNotice } from "./common.js";
 
 const gb = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)}GB`;
 
-const card = (p) =>
-  el("li", { class: "project" },
+const cards = new Map();
+
+// 카드는 내용이 바뀐 부분만 다시 그려 선택과 초점을 유지한다
+const renderCard = (p) => {
+  if (!cards.has(p.id)) {
+    const info = el("div");
+    const panel = serverPanel(p.id, refresh);
+    cards.set(p.id, { node: el("li", { class: "project" }, info, panel.node), info, panel, last: "" });
+  }
+  const c = cards.get(p.id);
+  const { server, ...rest } = p;
+  const text = JSON.stringify(rest);
+  if (text !== c.last) {
+    c.last = text;
+    c.info.replaceChildren(...describe(p));
+  }
+  c.panel.update(server);
+  return c.node;
+};
+
+const describe = (p) =>
+  [
     el("h2", {}, el("a", { href: `/projects/${p.id}` }, p.name)),
     el("dl", { class: "facts" },
       el("dt", {}, "현재 브랜치"),
@@ -16,23 +37,21 @@ const card = (p) =>
       el("dd", {}, p.spec ? [formatDate(p.spec.lastChangedAt), isRecent(p.spec.lastChangedAt) ? el("span", { class: "tag recent" }, "최근 변경") : null] : "-"),
     ),
     p.stale ? el("p", { class: "muted" }, "작업 폴더에 게시 안 된 명세 변경이 있습니다.") : null,
-  );
+  ].filter(Boolean);
 
-let last = "";
-poll(async () => {
+async function refresh() {
   try {
     const data = await getJson("/api/projects");
     showNotice(data.errors);
-    // 바뀐 것이 없으면 다시 그리지 않아 선택과 초점을 유지한다
-    const text = JSON.stringify(data.projects);
-    if (text === last) return;
-    last = text;
-    $("projects").replaceChildren(...data.projects.map(card));
+    const nodes = data.projects.map(renderCard);
+    const shown = [...$("projects").children];
+    if (nodes.length !== shown.length || nodes.some((n, i) => n !== shown[i])) $("projects").replaceChildren(...nodes);
     $("empty").hidden = data.projects.length > 0;
   } catch {
     showNotice(["허브에 연결할 수 없습니다. 잠시 뒤 다시 시도합니다."]);
   }
-}, 8000);
+}
+poll(refresh, 4000);
 
 poll(async () => {
   try {

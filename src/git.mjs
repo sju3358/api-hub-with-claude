@@ -9,7 +9,7 @@ const git = (path, args) =>
     execFile("git", ["--no-optional-locks", "-C", path, ...args], { timeout: 10_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (err, out) => done(err ? null : out));
   });
 
-const read = async (path) => {
+export const readGit = async (path) => {
   const [branch, log, status] = await Promise.all([
     git(path, ["branch", "--show-current"]),
     git(path, ["log", "-1", "--format=%h%x00%cI%x00%s"]),
@@ -29,7 +29,7 @@ const read = async (path) => {
 export const gitInfo = (path) => {
   const hit = cache.get(path);
   if (hit && Date.now() - hit.at < TTL) return hit.value;
-  const value = read(path);
+  const value = readGit(path);
   cache.set(path, { at: Date.now(), value });
   return value;
 };

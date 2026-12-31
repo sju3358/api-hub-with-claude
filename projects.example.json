@@ -1,9 +1,52 @@
 {
   "projects": [
     {
-      "id": "sample",
-      "name": "샘플 백엔드",
-      "path": "C:/work/sample-backend"
+      "id": "sample-spring",
+      "name": "샘플 Spring 백엔드",
+      "path": "C:/work/sample-backend",
+      "type": "spring-gradle",
+      "modes": [
+        "mock",
+        "api"
+      ],
+      "ports": {
+        "http": 8010,
+        "socket": {
+          "port": 8011,
+          "env": "SOCKET_PORT"
+        }
+      },
+      "readyCheck": "/actuator/health",
+      "env": {
+        "DEVICE_ENABLED": "false",
+        "NOTIFY_URL": ""
+      },
+      "inheritEnv": [
+        "DB_PASSWORD"
+      ]
+    },
+    {
+      "id": "sample-node",
+      "name": "샘플 Node 백엔드",
+      "path": "C:/work/sample-node",
+      "modes": [
+        "mock"
+      ],
+      "build": [
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "run": [
+        "node",
+        "dist/main.js"
+      ],
+      "ports": {
+        "http": {
+          "port": 8020,
+          "env": "PORT"
+        }
+      }
     }
   ]
 }

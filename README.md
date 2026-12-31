@@ -2,7 +2,7 @@
 
 여러 백엔드의 API 명세를 한곳에서 보고, 필요한 서버를 켜서 바로 테스트하는 **로컬 네트워크용 API 허브**입니다. [harness-with-claude](https://github.com/sju3358/harness-with-claude)와 함께 쓰도록 만듭니다.
 
-> **현재 상태: 개발 중입니다.** 명세 보기, API별 변경일, 브랜치와 PC 리소스 표시까지 동작합니다. 서버 켜기/끄기와 API 테스트는 아직 없습니다. 상세 기획은 [docs/PRD.md](docs/PRD.md), 진행 상황은 [docs/PROGRESS.md](docs/PROGRESS.md)에 있습니다.
+> **현재 상태: 1차 개발 완료.** 명세 보기, API별 변경일, 서버 켜기/끄기, API 테스트가 동작합니다. 서버 켜기/끄기는 Windows에서만 지원합니다. 상세 기획은 [docs/PRD.md](docs/PRD.md), 진행 상황은 [docs/PROGRESS.md](docs/PROGRESS.md)에 있습니다.
 
 ## 해결하려는 문제
 
@@ -57,6 +57,31 @@ git config --global harness.apiHubPath <이 저장소의 절대 경로>
 ```
 
 하네스를 쓰는 프로젝트의 `docs/project.md`에 `- API 허브: 사용`과 `- 허브 프로젝트 ID:`가 있으면 하네스가 단계에 맞춰 자동으로 게시합니다. 처음 게시할 때 `projects.local.json`에 자동으로 등록되며, 허브가 꺼져 있어도 게시됩니다.
+
+### 서버 켜기 설정
+
+자동 등록된 프로젝트는 명세만 보입니다. 서버를 켜려면 `projects.local.json`에 아래 항목을 추가합니다. 전체 예시는 [projects.example.json](projects.example.json)에 있습니다.
+
+| 항목 | 설명 |
+| --- | --- |
+| `modes` | 켤 수 있는 모드. `mock`은 Mock 검증을 통과한 뒤, `api`는 **실제 장비나 운영 시스템에 연결되지 않는 것을 확인한 뒤** 추가합니다 |
+| `ports` | `http`는 필수입니다. 숫자만 적으면 `SERVER_PORT`로 전달합니다. `{ "port": 8011, "env": "SOCKET_PORT" }`처럼 환경 변수 이름을 정할 수 있고, `http` 외의 포트에 `env`가 없으면 바꿀 수 없는 포트로 봅니다 |
+| `type` | `spring-gradle`이면 빌드·실행 명령이 자동으로 정해집니다. JDK 25로 빌드하며, 하위 모듈은 `module`에 적습니다 |
+| `build`, `run` | 다른 스택의 명령. 문자열 배열로 적습니다. `build`는 생략할 수 있습니다 |
+| `readyCheck` | 준비가 끝나면 200번대로 응답하는 경로. 생략하면 HTTP 응답 여부만 봅니다 |
+| `env` | API 모드에만 적용할 환경 변수 |
+| `inheritEnv` | API 모드에 넘길 PC 환경 변수 이름. **적지 않은 PC 환경 변수는 전달하지 않으므로** DB 암호 등은 여기에 적습니다 |
+
+포트는 8010부터 10 단위로 배정합니다. 8900~8999는 임시 포트로 쓰므로 배정하지 않습니다.
+
+### Windows 서비스로 등록
+
+PC를 켜면 자동으로 시작하고, 같은 서브넷에서 허브와 프로젝트 포트(8010~8999)에 접속할 수 있게 합니다. [NSSM](https://nssm.cc)이 필요합니다. 관리자 PowerShell에서 실행합니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\service.ps1             # 등록
+powershell -ExecutionPolicy Bypass -File scripts\service.ps1 -Uninstall  # 제거
+```
 
 ### 테스트
 

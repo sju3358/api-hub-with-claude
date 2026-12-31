@@ -1,8 +1,11 @@
+import { serverPanel } from "./control.js";
 import { $, STAGES, el, formatDate, getJson, gitText, isRecent, poll, showNotice } from "./common.js";
 
 const id = location.pathname.split("/").at(-1);
 const KINDS = { added: "추가", changed: "변경", removed: "폐기" };
 let publishedAt;
+const panel = serverPanel(id, () => load());
+$("server").replaceChildren(panel.node);
 
 const renderMeta = (p) => {
   const s = p.spec;
@@ -66,20 +69,48 @@ $("tabs").addEventListener("click", (e) => {
   if (name) history.replaceState(null, "", `#${name}`), selectTab(name);
 });
 
-const renderSpec = (p) => {
-  // 서버 켜기/끄기가 생기기 전이라 Try it out은 숨긴다
+const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+
+const renderSpec = async (p) => {
+  const spec = await getJson(`/specs/${id}/openapi.json`);
+  // 호출 주소는 명세의 값 대신 허브가 정한다. 허브가 실행 중인 서버의 현재 포트로 전달한다
+  const base = new URL(spec.servers?.[0]?.url ?? "/", location.origin).pathname.replace(/\/$/, "");
+  spec.servers = [{ url: `/proxy/${id}${base}` }];
+  const statuses = new Set();
+  for (const item of Object.values(spec.paths ?? {})) {
+    delete item.servers;
+    for (const m of METHODS) {
+      if (!item[m]) continue;
+      delete item[m].servers;
+      for (const code of Object.keys(item[m].responses ?? {})) if (/^[45]\d\d$/.test(code)) statuses.add(code);
+    }
+  }
+  $("mock-status").append(...[...statuses].sort().map((c) => el("option", { value: c }, `${c} 에러`)));
   window.SwaggerUIBundle({
-    url: `/specs/${id}/openapi.json`,
-    dom_id: "#spec",
-    supportedSubmitMethods: [],
+    spec,
+    dom_id: "#swagger",
     validatorUrl: null,
     docExpansion: "list",
     defaultModelsExpandDepth: 0,
     deepLinking: false,
     displayOperationId: true,
+    displayRequestDuration: true,
+    requestInterceptor: (req) => {
+      const status = $("mock-status").value;
+      if (status && !$("mock-error").hidden) req.headers["X-Mock-Status"] = status;
+      return req;
+    },
   });
   $("readme").innerHTML = p.readmeHtml; // 서버에서 HTML 태그를 막고 변환한 결과
   renderChanges(p);
+};
+
+const renderCall = ({ state, mode, ports }) => {
+  const running = state === "running";
+  $("call").textContent = running
+    ? `Try it out으로 보내면 실행 중인 서버(${mode === "mock" ? "Mock 모드" : "API 모드, 실제 DB"}, 포트 ${ports.http})가 응답합니다.`
+    : "API를 테스트하려면 먼저 서버를 켜세요. 명세는 서버가 꺼져 있어도 볼 수 있습니다.";
+  $("mock-error").hidden = !(running && mode === "mock");
 };
 
 const load = async () => {
@@ -88,12 +119,14 @@ const load = async () => {
     document.title = `${p.name} - API 허브`;
     $("name").textContent = p.name;
     renderMeta(p);
+    panel.update(p.server);
+    renderCall(p.server);
     if (!p.spec) return showNotice(["명세 없음. 하네스에서 API 명세를 게시하면 여기에 표시됩니다."]);
     if (publishedAt === undefined) {
       publishedAt = p.spec.publishedAt;
       showNotice([]);
       $("tabs").hidden = false;
-      renderSpec(p);
+      await renderSpec(p);
       const tab = location.hash.slice(1);
       selectTab(["spec", "changes", "readme"].includes(tab) ? tab : "spec");
     } else showNotice(publishedAt === p.spec.publishedAt ? [] : ["새 명세가 게시되었습니다. 새로고침하면 볼 수 있습니다."]);
@@ -101,4 +134,4 @@ const load = async () => {
     showNotice([e instanceof TypeError ? "허브에 연결할 수 없습니다. 잠시 뒤 다시 시도합니다." : e.message]);
   }
 };
-poll(load, 8000);
+poll(load, 4000);

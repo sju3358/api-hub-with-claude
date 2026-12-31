@@ -52,3 +52,10 @@ export const poll = (fn, ms) => {
   };
   run();
 };
+
+export const postJson = async (url, body = {}) => {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.message);
+  return result;
+};

@@ -7,7 +7,9 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import MarkdownIt from "markdown-it";
 import { gitInfo } from "./git.mjs";
+import { forward } from "./proxy.mjs";
 import { createRegistry } from "./registry.mjs";
+import { createServers } from "./servers.mjs";
 import { createSpecStore } from "./specs.mjs";
 import { systemUsage } from "./system.mjs";
 
@@ -19,6 +21,7 @@ const STATIC = {
   "/app.js": [root, "public/app.js"],
   "/common.js": [root, "public/common.js"],
   "/project.js": [root, "public/project.js"],
+  "/control.js": [root, "public/control.js"],
   "/style.css": [root, "public/style.css"],
   "/swagger/swagger-ui.css": [swaggerDir, "swagger-ui.css"],
   "/swagger/swagger-ui-bundle.js": [swaggerDir, "swagger-ui-bundle.js"],
@@ -41,8 +44,31 @@ const allowedHost = (host) => {
   return name === "localhost" || isIP(name) !== 0 || name === os.hostname().toLowerCase();
 };
 
-export const createHub = ({ registryFile, dataDir }) => {
-  const registry = createRegistry(registryFile);
+// 다른 웹사이트가 사용자의 브라우저로 켜기/끄기나 API를 호출하지 못하게 함
+const checkOrigin = (req) => {
+  const { origin, host } = req.headers;
+  if (origin !== undefined && origin !== `http://${host}`) throw new HttpError(403, "다른 사이트에서 보낸 요청은 받지 않습니다");
+};
+
+const readJson = async (req) => {
+  if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "JSON 요청만 받습니다");
+  let text = "";
+  for await (const chunk of req) {
+    text += chunk;
+    if (text.length > 4096) throw new HttpError(413, "요청이 너무 큽니다");
+  }
+  try {
+    return JSON.parse(text) ?? {};
+  } catch {
+    throw new HttpError(400, "JSON이 아닙니다");
+  }
+};
+
+const ipOf = (req) => (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+
+export const createHub = ({ registryFile, dataDir, port, ...options }) => {
+  const registry = createRegistry(registryFile, port);
+  const servers = createServers({ registry, dataDir, ...options });
   const store = createSpecStore(dataDir);
   const markdown = new MarkdownIt({ html: false, linkify: false });
 
@@ -55,10 +81,12 @@ export const createHub = ({ registryFile, dataDir }) => {
   const summary = async (p) => {
     const spec = store.get(p.id);
     const apis = Object.values(spec?.apis ?? {});
+    const git = await gitInfo(p.path);
     return {
       id: p.id,
       name: p.name,
-      git: await gitInfo(p.path),
+      git,
+      server: await servers.view(p, git),
       stale: store.isStale(p.id, p.specFile, p.readmeFile),
       spec: spec && {
         version: spec.version,
@@ -88,12 +116,37 @@ export const createHub = ({ registryFile, dataDir }) => {
       if (!spec) throw new HttpError(404, "게시된 명세가 없습니다");
       return spec.openapi;
     }],
+    ["POST", /^\/api\/projects\/([^/]+)\/(start|stop|restart)$/, async (req, id, action) => {
+      const project = findProject(id);
+      const body = await readJson(req);
+      // 경로와 명령은 받지 않는다. 모드와 임시 포트 여부만 쓴다
+      if (action === "start") servers.start(id, { mode: body.mode, temporary: body.temporary === true }, ipOf(req));
+      else if (action === "stop") await servers.stop(id, ipOf(req));
+      else await servers.restart(id, ipOf(req));
+      return servers.view(project, await gitInfo(project.path));
+    }],
+    ["GET", /^\/api\/projects\/([^/]+)\/logs$/, async (req, id) => {
+      findProject(id);
+      return { lines: servers.logs(id) };
+    }],
     ["GET", /^\/api\/system$/, () => systemUsage([root, ...[...registry().projects.values()].map((p) => p.path)])],
   ];
 
   const handle = async (req, res) => {
     const { pathname } = new URL(req.url, "http://hub");
     if (!allowedHost(req.headers.host)) throw new HttpError(403, "허용되지 않은 주소입니다. IP 주소로 접속하세요");
+    if (req.method !== "GET" && req.method !== "HEAD") checkOrigin(req);
+    const proxied = /^\/proxy\/([a-z0-9-]+)(\/.*)$/.exec(req.url);
+    if (proxied) {
+      const [, id, path] = proxied;
+      checkOrigin(req);
+      findProject(id);
+      const target = servers.httpPort(id);
+      if (!target) throw new HttpError(409, "서버가 꺼져 있어 보내지 않았습니다. 먼저 서버를 켜세요");
+      return forward(req, res, target, path, `/proxy/${id}`).catch(() => {
+        throw new HttpError(502, "서버가 응답하지 않습니다. 로그를 확인하세요");
+      });
+    }
     const file = STATIC[pathname] ?? (/^\/projects\/[a-z0-9-]+$/.test(pathname) ? [root, "public/project.html"] : null);
     if (file && req.method === "GET") {
       const path = join(...file);
@@ -109,7 +162,7 @@ export const createHub = ({ registryFile, dataDir }) => {
     res.end(JSON.stringify(body));
   };
 
-  return createServer((req, res) => {
+  const server = createServer((req, res) => {
     res.setHeader("Content-Security-Policy", CSP);
     res.setHeader("X-Content-Type-Options", "nosniff");
     handle(req, res).catch((e) => {
@@ -120,4 +173,5 @@ export const createHub = ({ registryFile, dataDir }) => {
       res.end(JSON.stringify({ message: status === 500 ? "허브 내부 오류입니다" : e.message }));
     });
   });
+  return Object.assign(server, { servers });
 };

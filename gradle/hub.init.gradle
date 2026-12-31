@@ -1,0 +1,17 @@
+// 허브가 빌드할 때만 적용. 프로젝트 파일은 고치지 않는다
+// - 결과물을 허브 폴더(HUB_OUT)에 만들어 IDE 빌드와 섞이지 않게 함
+// - 25보다 낮은 Java로 설정된 프로젝트는 JDK 25로 빌드하되, 원래 버전의 문법과 API만 허용
+def out = System.getenv('HUB_OUT')
+allprojects { p ->
+  p.layout.buildDirectory.set(new File(out, p.path == ':' ? 'root' : p.path.substring(1).replace(':', '_')))
+  p.afterEvaluate {
+    def java = p.extensions.findByName('java')
+    if (java) {
+      def wanted = java.toolchain.languageVersion.present ? java.toolchain.languageVersion.get().asInt() : java.sourceCompatibility.majorVersion.toInteger()
+      if (wanted < 25) {
+        java.toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+        p.tasks.withType(JavaCompile).configureEach { options.release.set(wanted) }
+      }
+    }
+  }
+}

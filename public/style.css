@@ -44,4 +44,25 @@ table { width: 100%; border-collapse: collapse; }
 .doc pre { padding: 12px; background: var(--bg); overflow-x: auto; }
 .swagger-ui .info { margin: 12px 0; }
 .swagger-ui .scheme-container { display: none; }
+.server { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+#server .server { margin: 0 0 16px; padding: 14px 20px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.server p { margin: 8px 0 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+* + .row { margin-top: 10px; }
+.state { font-weight: 600; }
+.state::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #9aa5b0; }
+.state.running::before { background: #1f9d4d; }
+.state.building::before, .state.starting::before, .state.stopping::before { background: #d99000; }
+.state.failed::before, .state.conflict::before { background: #cc3327; }
+.usage-text { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.btn { padding: 5px 13px; border: 1px solid #b7c1cb; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.btn:hover:not(:disabled) { background: var(--bg); }
+.btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #0958a8; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.problem { color: #8a1c14; overflow-wrap: anywhere; }
+.log { max-height: 320px; margin: 10px 0 0; padding: 12px; overflow: auto; background: #18212b; color: #dfe6ec; border-radius: 6px; font: 13px/1.5 Consolas, "D2Coding", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mock-error { display: inline-block; margin-bottom: 8px; }
+.mock-error select { margin-left: 6px; padding: 4px 8px; font: inherit; }
+#call { margin: 0 0 8px; }
 @media (max-width: 600px) { main { padding: 16px; } .bar { padding: 12px 16px; } .usage { margin-left: 0; } .facts { grid-template-columns: 1fr; gap: 0; } .facts dd { margin-bottom: 6px; } }
