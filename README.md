@@ -34,7 +34,7 @@ flowchart LR
 | 저장소 | 역할 |
 | --- | --- |
 | `harness-with-claude` | 명세와 Mock 모드를 만들고 검증한 뒤 허브에 게시 |
-| 각 백엔드 프로젝트 | 명세 원본(`docs/api/openapi.yaml`)과 Mock 모드 구현을 보관 |
+| 각 백엔드 프로젝트 | 명세 원본(`docs/api/openapi.json`)과 Mock 모드 구현을 보관 |
 | `api-hub-with-claude` | 게시된 명세를 표시하고 서버를 제어 |
 
 ## 보안
