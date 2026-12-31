@@ -2,7 +2,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-const ID = /^[a-z0-9][a-z0-9-]{0,49}$/;
+export const PROJECT_ID = /^[a-z0-9][a-z0-9-]{0,49}$/;
 
 export const createRegistry = (file) => {
   let mtime = -1;
@@ -29,7 +29,7 @@ export const createRegistry = (file) => {
     }
     entries.forEach((p, i) => {
       const at = `${i + 1}번째 프로젝트`;
-      if (!ID.test(p?.id ?? "")) errors.push(`${at}: id는 영문 소문자, 숫자, -만 쓸 수 있습니다.`);
+      if (!PROJECT_ID.test(p?.id ?? "")) errors.push(`${at}: id는 영문 소문자, 숫자, -만 쓸 수 있습니다.`);
       else if (projects.has(p.id)) errors.push(`${at}: id "${p.id}"가 중복됩니다.`);
       else if (typeof p.path !== "string" || !isAbsolute(p.path)) errors.push(`${p.id}: path는 절대 경로여야 합니다.`);
       else {

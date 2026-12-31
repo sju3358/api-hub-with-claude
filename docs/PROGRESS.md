@@ -20,11 +20,11 @@
 - [x] 1-4 게시 스크립트 `scripts/publish-api.mjs`, `api-publish` 스킬
 - [x] 1-5 기존 스킬, 에이전트, `workflow.md`, README에 단계 반영
 - [x] 1-6 하네스 자체 테스트 추가와 전체 통과
-- [ ] 1-7 사용자 확인 뒤 커밋·push. push하면 하네스를 쓰는 모든 프로젝트에 업데이트 알림이 뜬다
+- [x] 1-7 사용자 확인 뒤 커밋·push. push하면 하네스를 쓰는 모든 프로젝트에 업데이트 알림이 뜬다
 
 ### 2단계. 허브: 명세 화면
 
-- [x] 2-1 서버 골격, 프로젝트 등록, 게시 API와 변경일 계산(F-07)
+- [x] 2-1 서버 골격, 프로젝트 등록, 게시 명령과 변경일 계산(F-07)
 - [x] 2-2 프로젝트 목록·브랜치(F-01), 명세 화면(F-02), PC 리소스(F-05)
 
 ### 3단계. 1차 대상 프로젝트 전환 (보류)
@@ -47,23 +47,13 @@
 
 ## 하네스와 허브의 약속
 
-### 게시 API
+### 게시 명령
 
-`POST {API_HUB_URL}/api/projects/{id}/specs` (같은 PC에서만 허용)
+하네스가 `<허브 경로>/src/publish.mjs`를 실행하고 표준 입력으로 JSON을 보낸다. 허브 경로는 `git config harness.apiHubPath`다. 허브의 파일 형식은 허브만 알고, 하네스는 이 입출력만 안다.
 
-```json
-{
-  "stage": "designed",
-  "branch": "feat/sample",
-  "commit": "0123abc",
-  "openapi": {},
-  "readme": "# ..."
-}
-```
-
-- `stage`: `designed`(설계됨) 또는 `implemented`(구현됨)
-- 성공: `200`과 `{ "changed": [{ "id": "API-001", "kind": "added|changed|removed" }] }`
-- 실패: `400` 명세 오류, `403` 다른 PC에서 호출, `404` 등록되지 않은 프로젝트
+- 입력: `{ id, name, path, stage, branch, commit, openapi, readme }`. `stage`는 `designed` 또는 `implemented`
+- 성공: `{ "registered": true, "changed": [{ "id": "API-001", "kind": "added|changed|removed" }] }`
+- 실패: exit 1과 `{ "error": "...", "detail": ["..."] }`
 
 ### Mock 모드
 
@@ -71,7 +61,9 @@
 
 ## 진행 위치
 
-- 2026-12-31: 1단계는 1-7만 남음. 하네스 변경은 브랜치 `feat/api-hub`의 작업 트리에 있고 **커밋하지 않았다**(사용자 확인 필요). 검사: `hook-test.sh` 88개, `api-test.mjs` 41개 통과.
-- 2단계 완료. `npm test` 12개 통과, 하네스의 게시 스크립트로 실제 게시와 화면까지 확인.
-- 다음: 하네스 커밋·push 확인(1-7), 그다음 4단계(서버 제어). 4단계는 샘플 백엔드로 개발한다.
+- 2026-12-31: 1단계 완료. 하네스 `main`에 병합하고 push함. 검사: `hook-test.sh` 88개, `api-test.mjs` 44개 통과.
+- 2단계 완료. `npm test` 16개 통과. 하네스의 게시 스크립트로 자동 등록과 게시까지 확인.
+- 게시는 HTTP가 아니라 허브 경로의 `src/publish.mjs` 실행으로 한다(PRD v0.6).
+- 다음: 4단계(서버 제어). 샘플 백엔드로 개발한다. 3단계는 사용자가 요청할 때까지 보류.
+- 미확인: 새 하네스 단계를 실제 Claude 세션으로 처음부터 끝까지 진행해 보지 않음.
 - `vendor/harness/`는 하네스 스크립트의 사본이다. 하네스에서 해당 파일을 고치면 다시 복사한다.

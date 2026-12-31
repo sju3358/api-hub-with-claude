@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import os from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createHub } from "../src/server.mjs";
 import { createSpecStore } from "../src/specs.mjs";
 
@@ -24,7 +25,15 @@ let server;
 let base;
 let port;
 const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-C", project, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-const post = (path, body, headers = {}) => fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+const run = (input, registry = "projects.json") =>
+  new Promise((done) => {
+    const p = spawn(process.execPath, [fileURLToPath(new URL("../src/publish.mjs", import.meta.url))], { env: { ...process.env, HUB_PROJECTS: join(dir, registry), HUB_DATA: join(dir, "data") } });
+    let out = "";
+    p.stdout.on("data", (d) => { out += d; });
+    p.on("close", (code) => done({ code, ...JSON.parse(out) }));
+    p.stdin.end(JSON.stringify(input));
+  });
+const publish = (extra, registry) => run({ id: "sample", name: "샘플", path: project, stage: "designed", branch: "main", commit: "abc", openapi: sample(), readme: "", ...extra }, registry);
 const raw = (host, headers, method = "GET", path = "/api/projects") =>
   new Promise((ok, fail) => {
     const r = request({ host, port, path, method, headers }, (res) => { res.resume(); ok(res.statusCode); });
@@ -62,8 +71,7 @@ test("명세가 없는 프로젝트도 목록과 상세가 열리고, 잘못된 
 
 test("게시하면 명세와 안내 문서가 표시되고 HTML은 실행되지 않음", async () => {
   const readme = "# 안내\n\n- 버전: v0.1\n\n<script>alert(1)</script>\n\n[x](javascript:alert(1))\n";
-  const res = await post("/api/projects/sample/specs", { stage: "designed", branch: "main", commit: "abc", openapi: sample(), readme });
-  assert.deepEqual(await res.json(), { changed: [{ id: "API-001", kind: "added" }] });
+  assert.deepEqual(await publish({ readme }), { code: 0, registered: false, changed: [{ id: "API-001", kind: "added" }] });
   const p = await (await fetch(`${base}/api/projects/sample`)).json();
   assert.equal(p.spec.stage, "designed");
   assert.ok(!p.readmeHtml.includes("<script>") && !p.readmeHtml.includes('href="javascript'));
@@ -73,20 +81,48 @@ test("게시하면 명세와 안내 문서가 표시되고 HTML은 실행되지 
 test("작성 규칙에 어긋난 명세는 거부하고 기존 게시본 유지", async () => {
   const bad = sample();
   delete bad.paths["/api/v1/samples/{id}"].get.summary;
-  const res = await post("/api/projects/sample/specs", { stage: "implemented", openapi: bad, readme: "" });
-  assert.equal(res.status, 400);
-  assert.ok((await res.json()).detail.length);
+  const res = await publish({ stage: "implemented", openapi: bad });
+  assert.equal(res.code, 1);
+  assert.ok(res.detail.length);
   assert.equal((await (await fetch(`${base}/api/projects/sample`)).json()).spec.stage, "designed");
 });
 
-test("다른 PC, 브라우저, 외부 도메인, 등록되지 않은 프로젝트의 게시 거부", async (t) => {
-  assert.equal((await post("/api/projects/none/specs", {})).status, 404);
-  assert.equal((await post("/api/projects/sample/specs", {}, { Origin: "http://evil.example" })).status, 403);
+test("서버로는 게시할 수 없고 외부 도메인 접속은 거부", async () => {
   assert.equal(await raw("127.0.0.1", { Host: "evil.example" }), 403);
-  const lan = Object.values(os.networkInterfaces()).flat().find((i) => i.family === "IPv4" && !i.internal && !i.address.startsWith("169.254."))?.address;
-  if (!lan) return t.diagnostic("외부 네트워크 주소가 없어 다른 PC 조건은 확인하지 못함");
-  assert.equal(await raw(lan, {}), 200);
-  assert.equal(await raw(lan, {}, "POST", "/api/projects/sample/specs"), 403);
+  assert.equal(await raw("127.0.0.1", {}, "POST", "/api/projects/sample/specs"), 404);
+});
+
+test("게시: 처음 보는 프로젝트를 자동 등록하고 다른 등록 정보는 유지", async () => {
+  writeFileSync(join(dir, "auto.json"), JSON.stringify({ note: "메모", projects: [{ id: "other", path: "C:/other", extra: 1 }] }));
+  assert.equal((await publish({ id: "auto" }, "auto.json")).registered, true);
+  assert.equal((await publish({ id: "auto" }, "auto.json")).registered, false);
+  const saved = JSON.parse(readFileSync(join(dir, "auto.json"), "utf8"));
+  assert.equal(saved.note, "메모");
+  assert.deepEqual(saved.projects[0], { id: "other", path: "C:/other", extra: 1 });
+  assert.equal(saved.projects.length, 2);
+});
+
+test("게시: ID나 폴더가 겹치면 거부", async () => {
+  const other = await publish({ path: dir });
+  assert.ok(other.code === 1 && other.error.includes("다른 폴더"), other.error);
+  const renamed = await publish({ id: "renamed" });
+  assert.ok(renamed.code === 1 && renamed.error.includes("이미 ID"), renamed.error);
+  assert.equal((await publish({ id: "../x" })).code, 1);
+});
+
+test("게시: 명세가 거부되면 등록하지 않고, 깨진 등록 파일은 덮어쓰지 않음", async () => {
+  assert.equal((await publish({ id: "bad", openapi: {} }, "none.json")).code, 1);
+  assert.equal(existsSync(join(dir, "none.json")), false);
+  writeFileSync(join(dir, "broken.json"), "{");
+  assert.equal((await publish({ id: "broken" }, "broken.json")).code, 1);
+  assert.equal(readFileSync(join(dir, "broken.json"), "utf8"), "{");
+});
+
+test("게시: 동시에 게시해도 모두 등록", async () => {
+  const ids = ["p1", "p2", "p3", "p4"];
+  const results = await Promise.all(ids.map((id) => publish({ id, path: join(dir, id) }, "many.json")));
+  assert.ok(results.every((r) => r.code === 0), JSON.stringify(results));
+  assert.equal(JSON.parse(readFileSync(join(dir, "many.json"), "utf8")).projects.length, 4);
 });
 
 test("Git 정보를 읽어도 작업 폴더의 index를 바꾸지 않음", async () => {

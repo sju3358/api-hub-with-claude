@@ -1,5 +1,5 @@
 // 게시된 명세 저장과 API별 변경 계산
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lintSpec } from "../vendor/harness/check-openapi.mjs";
 import { operations, resolveRef } from "../vendor/harness/lib/openapi.mjs";
@@ -66,9 +66,13 @@ export const createSpecStore = (dataDir) => {
   const fileOf = (id) => join(dataDir, id, "current.json");
   const cache = new Map();
 
+  // 게시는 다른 프로세스(publish.mjs)가 하므로 파일이 바뀌면 다시 읽는다
   const get = (id) => {
-    if (!cache.has(id)) cache.set(id, existsSync(fileOf(id)) ? JSON.parse(readFileSync(fileOf(id), "utf8")) : null);
-    return cache.get(id);
+    const info = statSync(fileOf(id), { throwIfNoEntry: false });
+    if (!info) return null;
+    const key = `${info.mtimeMs}:${info.size}:${info.ino}`;
+    if (cache.get(id)?.key !== key) cache.set(id, { key, value: JSON.parse(readFileSync(fileOf(id), "utf8")) });
+    return cache.get(id).value;
   };
 
   const publish = (id, input, now = new Date()) => {
@@ -119,7 +123,6 @@ export const createSpecStore = (dataDir) => {
     mkdirSync(history, { recursive: true });
     writeJson(join(history, `${at.replace(/[:.]/g, "-")}.json`), { ...record, changed });
     writeJson(fileOf(id), record);
-    cache.set(id, record);
     return { changed };
   };
 

@@ -13,7 +13,6 @@ import { systemUsage } from "./system.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const swaggerDir = dirname(createRequire(import.meta.url).resolve("swagger-ui-dist/package.json"));
-const MAX_BODY = 16 * 1024 * 1024;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const STATIC = {
   "/": [root, "public/index.html"],
@@ -28,35 +27,18 @@ const STATIC = {
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
 class HttpError extends Error {
-  constructor(status, message, detail) {
+  constructor(status, message) {
     super(message);
     this.status = status;
-    this.detail = detail;
   }
 }
 
 const hostName = (host = "") => host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
-const isLoopback = (address = "") => address === "::1" || /^(::ffff:)?127\./.test(address);
 
 // 외부 도메인을 이 PC로 돌려 접근하는 공격(DNS rebinding)을 막기 위해 IP와 이 PC의 이름만 허용
 const allowedHost = (host) => {
   const name = hostName(host);
   return name === "localhost" || isIP(name) !== 0 || name === os.hostname().toLowerCase();
-};
-
-const readJson = async (req) => {
-  const chunks = [];
-  let size = 0;
-  for await (const c of req) {
-    size += c.length;
-    if (size > MAX_BODY) throw new HttpError(413, "요청이 너무 큽니다");
-    chunks.push(c);
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } catch {
-    throw new HttpError(400, "JSON이 아닙니다");
-  }
 };
 
 export const createHub = ({ registryFile, dataDir }) => {
@@ -66,7 +48,7 @@ export const createHub = ({ registryFile, dataDir }) => {
 
   const findProject = (id) => {
     const project = registry().projects.get(id);
-    if (!project) throw new HttpError(404, `등록되지 않은 프로젝트입니다: ${id}. projects.local.json에 추가하세요`);
+    if (!project) throw new HttpError(404, `등록되지 않은 프로젝트입니다: ${id}`);
     return project;
   };
 
@@ -99,15 +81,6 @@ export const createHub = ({ registryFile, dataDir }) => {
       const project = findProject(id);
       const spec = store.get(id);
       return { ...(await summary(project)), apis: spec?.apis ?? {}, removed: spec?.removed ?? {}, readmeHtml: spec ? markdown.render(spec.readme) : "" };
-    }],
-    ["POST", /^\/api\/projects\/([^/]+)\/specs$/, async (req, id) => {
-      // 비밀번호가 없으므로 이 PC의 하네스만 게시할 수 있게 함. Origin이 있으면 브라우저가 보낸 요청
-      if (!isLoopback(req.socket.remoteAddress) || req.headers.origin) throw new HttpError(403, "명세 게시는 허브와 같은 PC의 하네스에서만 할 수 있습니다");
-      findProject(id);
-      const { problems, changed } = store.publish(id, await readJson(req));
-      if (problems) throw new HttpError(400, "명세가 작성 규칙에 맞지 않습니다", problems);
-      console.log(`${new Date().toISOString()} 게시 ${id}: 바뀐 API ${changed.length}건`);
-      return { changed };
     }],
     ["GET", /^\/specs\/([^/]+)\/openapi\.json$/, async (req, id) => {
       findProject(id);
@@ -144,7 +117,7 @@ export const createHub = ({ registryFile, dataDir }) => {
       if (status === 500) console.error(e);
       if (res.headersSent) return res.destroy();
       res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ message: status === 500 ? "허브 내부 오류입니다" : e.message, detail: e.detail }));
+      res.end(JSON.stringify({ message: status === 500 ? "허브 내부 오류입니다" : e.message }));
     });
   });
 };

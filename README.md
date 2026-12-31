@@ -43,7 +43,6 @@ Node.js 20 이상과 Git이 필요합니다.
 
 ```bash
 npm install
-cp projects.example.json projects.local.json   # 프로젝트 ID, 이름, 절대 경로를 적습니다
 npm start                                      # http://<이 PC의 IP>:8000
 ```
 
@@ -51,10 +50,13 @@ npm start                                      # http://<이 PC의 IP>:8000
 
 ### 명세 게시
 
-하네스를 쓰는 프로젝트에서 다음을 설정하면 하네스가 단계에 맞춰 자동으로 게시합니다.
+PC마다 한 번 허브 경로를 저장합니다.
 
-1. 환경 변수 `API_HUB_URL=http://localhost:8000`
-2. 프로젝트 `docs/project.md`의 `- 허브 프로젝트 ID:`에 등록한 ID
+```bash
+git config --global harness.apiHubPath <이 저장소의 절대 경로>
+```
+
+하네스를 쓰는 프로젝트의 `docs/project.md`에 `- API 허브: 사용`과 `- 허브 프로젝트 ID:`가 있으면 하네스가 단계에 맞춰 자동으로 게시합니다. 처음 게시할 때 `projects.local.json`에 자동으로 등록되며, 허브가 꺼져 있어도 게시됩니다.
 
 ### 테스트
 
