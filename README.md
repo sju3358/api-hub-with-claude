@@ -81,7 +81,12 @@ PC를 켜면 자동으로 시작하고, 같은 서브넷에서 허브와 프로�
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\service.ps1             # 등록
 powershell -ExecutionPolicy Bypass -File scripts\service.ps1 -Uninstall  # 제거
+Restart-Service api-hub                                                  # 허브 코드를 고친 뒤 반영
 ```
+
+- 시스템 계정(LocalSystem)으로 실행하므로 암호가 필요 없습니다. 대신 **허브가 켜는 프로젝트 서버도 PC 전체 권한으로 실행됩니다.** 믿을 수 있는 네트워크에서만 쓰세요.
+- 사용자 환경 변수는 읽지 못합니다. `inheritEnv`에 적을 값은 시스템 환경 변수로 등록하고 서비스를 다시 시작합니다.
+- 로그는 `data/hub.log`에 남습니다.
 
 ### 테스트
 

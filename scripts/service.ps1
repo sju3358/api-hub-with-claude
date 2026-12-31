@@ -35,17 +35,21 @@ if ($existing) { throw '이미 등록되어 있습니다. 다시 등록하려면
 if (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue) { throw "포트 $Port 를 다른 프로그램이 사용 중입니다. 직접 켜 둔 허브가 있으면 먼저 끄세요." }
 $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
 
-# Git, JDK, Gradle 설정이 사용자 계정에 있으므로 LocalSystem이 아니라 현재 사용자로 실행한다
-$account = "$env:USERDOMAIN\$env:USERNAME"
-$credential = Get-Credential -UserName $account -Message '허브를 실행할 Windows 계정의 암호 (PIN이 아닌 계정 암호)'
-if (-not $credential) { throw '취소했습니다.' }
+# 시스템 계정(LocalSystem)으로 실행하므로 암호가 필요 없다. 대신 허브가 켜는 서버도 같은 권한으로 실행된다.
+# 시스템 계정은 사용자 PATH와 사용자 환경 변수를 읽지 못한다
+$machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+$gitDir = Split-Path -Parent (Get-Command git -CommandType Application | Select-Object -First 1).Source
+$nodeDir = Split-Path -Parent $node
+$path = (@($nodeDir, $gitDir) + $machinePath.Split(';') | Where-Object { $_ } | Select-Object -Unique) -join ';'
+$gradleHome = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { Join-Path $env:USERPROFILE '.gradle' }
 
 New-Item -ItemType Directory -Force (Join-Path $root 'data') | Out-Null
 $log = Join-Path $root 'data\hub.log'
 Invoke-Nssm install $service $node 'src\main.mjs'
 try {
   Invoke-Nssm set $service AppDirectory $root
-  Invoke-Nssm set $service AppEnvironmentExtra "HUB_PORT=$Port"
+  # PATH처럼 \로 끝나는 값은 명령줄로 넘기면 따옴표가 깨지므로 nssm이 읽는 레지스트리에 직접 쓴다
+  New-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$service\Parameters" -Name AppEnvironmentExtra -PropertyType MultiString -Force -Value @("HUB_PORT=$Port", "PATH=$path", "GRADLE_USER_HOME=$gradleHome", "JAVA_HOME=$env:JAVA_HOME") | Out-Null
   Invoke-Nssm set $service AppStdout $log
   Invoke-Nssm set $service AppStderr $log
   Invoke-Nssm set $service AppRotateFiles 1
@@ -53,7 +57,6 @@ try {
   # 켜져 있는 프로젝트 서버를 끌 시간을 준다
   Invoke-Nssm set $service AppStopMethodConsole 30000
   Invoke-Nssm set $service Start SERVICE_AUTO_START
-  Invoke-Nssm set $service ObjectName $credential.UserName $credential.GetNetworkCredential().Password
   Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
   New-NetFirewallRule -DisplayName $rule -Direction Inbound -Action Allow -Protocol TCP -LocalPort @("$Port", '8010-8999') -RemoteAddress LocalSubnet | Out-Null
   Start-Service $service

@@ -6,7 +6,8 @@ const cache = new Map();
 
 const git = (path, args) =>
   new Promise((done) => {
-    execFile("git", ["--no-optional-locks", "-C", path, ...args], { timeout: 10_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (err, out) => done(err ? null : out));
+    // 서비스 계정은 폴더 소유자와 달라 Git이 읽기를 거부하므로, 등록된 폴더만 이 명령에서 허용한다
+    execFile("git", ["--no-optional-locks", "-c", `safe.directory=${path.replace(/\\/g, "/")}`, "-C", path, ...args], { timeout: 10_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (err, out) => done(err ? null : out));
   });
 
 export const readGit = async (path) => {
