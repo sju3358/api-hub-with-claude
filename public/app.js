@@ -8,7 +8,7 @@ const cards = new Map();
 const renderCard = (p) => {
   if (!cards.has(p.id)) {
     const title = el("a", { href: `/projects/${p.id}` });
-    const overview = projectOverview(p.id, refresh, { limit: 3 });
+    const overview = projectOverview(p.id, refresh, { compact: true });
     cards.set(p.id, { node: el("li", { class: "project" }, el("h2", {}, title), overview.node), title, overview });
   }
   const c = cards.get(p.id);

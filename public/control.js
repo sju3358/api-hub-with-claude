@@ -22,11 +22,13 @@ const conflictText = (c) => {
 
 const linkRow = (label, url, note, active = true) => el("div", { class: "link-row" },
   el("div", { class: "label" }, label),
-  url ? el("div", { class: "link" }, active ? el("a", { href: url }, url) : el("span", { class: "address" }, url), copyButton(url)) : el("div", { class: "muted" }, "없음"),
+  url ? el("div", { class: "link" }, active ? el("a", { href: url, title: url }, url) : el("span", { class: "address" }, url), copyButton(url)) : el("div", { class: "muted" }, "없음"),
   note ? el("div", { class: "note" }, note) : null,
 );
 
-export const projectOverview = (id, refresh, { limit = 5 } = {}) => {
+export const projectOverview = (id, refresh, { compact = false } = {}) => {
+  // 목록에서는 여러 프로젝트가 한 화면에 들어오게 가장 최근 변경 1개만 보여준다
+  const limit = compact ? 1 : 5;
   const usage = el("span", { class: "usage-text" });
   const links = el("div", { class: "links" });
   const changes = el("div", { class: "changes" });
@@ -35,7 +37,7 @@ export const projectOverview = (id, refresh, { limit = 5 } = {}) => {
   const status = el("div", { class: "status" }, body, message);
   const log = el("pre", { class: "log", tabindex: "0", "aria-label": "서버 로그", hidden: true });
   const details = el("div", { class: "details" });
-  const node = el("div", { class: "overview" }, el("div", { class: "main" }, links, changes), status, log, details);
+  const node = el("div", { class: compact ? "overview compact" : "overview" }, el("div", { class: "main" }, links, changes), status, log, compact ? null : details);
   const shown = new Map();
   // 바뀐 부분만 다시 그려 선택과 초점을 유지한다
   const draw = (target, value, render) => {
@@ -132,9 +134,10 @@ export const projectOverview = (id, refresh, { limit = 5 } = {}) => {
 
   const renderLinks = ({ spec, server, ports, on, temporary }) => {
     const names = Object.entries(ports).map(([k, v]) => `${PORT_NAMES[k] ?? k} ${v}`).join(", ");
+    const note = (parts) => (parts.some(Boolean) ? parts : null);
     return [
       linkRow("명세 원본", spec, spec ? null : "하네스에서 명세를 게시하면 표시됩니다."),
-      linkRow("서버 주소", server, [names ? `포트 ${names}` : null, on ? null : names ? " (서버를 켜면 접속할 수 있습니다)" : null, temporary ? el("strong", { class: "problem" }, " 임시 포트라 평소와 주소가 다릅니다. FE 앱의 API 주소도 바꾸세요.") : null], on),
+      linkRow("서버 주소", server, note([names && !compact ? `포트 ${names}` : null, on || compact ? null : names ? " (서버를 켜면 접속할 수 있습니다)" : null, temporary ? el("strong", { class: "problem" }, " 임시 포트라 평소와 주소가 다릅니다. FE 앱의 API 주소도 바꾸세요.") : null]), on),
     ];
   };
 
