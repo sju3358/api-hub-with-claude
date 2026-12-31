@@ -18,16 +18,14 @@
   </header>
   <main>
     <div id="notice" class="notice" role="alert" hidden></div>
-    <section id="meta" class="meta"></section>
-    <section id="server"></section>
+    <section id="overview" class="project"></section>
     <nav id="tabs" class="tabs" role="tablist" hidden>
       <button role="tab" data-tab="spec" aria-controls="spec">API 명세</button>
       <button role="tab" data-tab="socket" aria-controls="socket" hidden>실시간</button>
-      <button role="tab" data-tab="changes" aria-controls="changes">변경일</button>
+      <button role="tab" data-tab="changes" aria-controls="changes">변경 이력</button>
       <button role="tab" data-tab="readme" aria-controls="readme">안내 문서</button>
     </nav>
     <section id="spec" role="tabpanel" hidden>
-      <p>명세 원본: <a id="spec-url"></a></p>
       <p id="call" class="muted"></p>
       <label id="mock-error" class="mock-error" hidden>에러 화면 테스트
         <select id="mock-status"><option value="">정상 응답</option></select>

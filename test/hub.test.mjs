@@ -91,6 +91,22 @@ test("화면이 불러오는 파일을 모두 제공", async () => {
   assert.ok(seen.has("/common.js"));
 });
 
+test("주소: localhost로 열어도 이 PC의 IP로 표시하고 명세의 서버 주소도 바꿈", async () => {
+  const file = join(dir, "projects.json");
+  const saved = readFileSync(file, "utf8");
+  const config = JSON.parse(saved);
+  config.projects[0].ports = { http: 8110 };
+  writeFileSync(file, JSON.stringify(config));
+  const { lanAddress } = await import("../src/system.mjs");
+  const ip = (await lanAddress()) ?? "127.0.0.1";
+  const p = await (await fetch(`${base}/api/projects/sample`)).json();
+  assert.deepEqual(p.links, { spec: `http://${ip}:${port}/specs/sample/openapi.json`, server: `http://${ip}:8110` });
+  assert.deepEqual(p.spec.changes.map((c) => [c.id, c.kind]), [["API-001", "added"]]);
+  const spec = await (await fetch(`${base}/specs/sample/openapi.json`)).json();
+  assert.equal(spec.servers[0].url, `http://${ip}:8110`);
+  writeFileSync(file, `${saved} `);
+});
+
 test("작성 규칙에 어긋난 명세는 거부하고 기존 게시본 유지", async () => {
   const bad = sample();
   delete bad.paths["/api/v1/samples/{id}"].get.summary;

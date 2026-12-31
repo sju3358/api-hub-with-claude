@@ -1,43 +1,21 @@
-import { serverPanel } from "./control.js";
-import { $, STAGES, el, formatDate, getJson, gitText, isRecent, poll, showNotice } from "./common.js";
+import { projectOverview } from "./control.js";
+import { $, el, getJson, poll, showNotice } from "./common.js";
 
 const gb = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)}GB`;
 
 const cards = new Map();
 
-// 카드는 내용이 바뀐 부분만 다시 그려 선택과 초점을 유지한다
 const renderCard = (p) => {
   if (!cards.has(p.id)) {
-    const info = el("div");
-    const panel = serverPanel(p.id, refresh);
-    cards.set(p.id, { node: el("li", { class: "project" }, info, panel.node), info, panel, last: "" });
+    const title = el("a", { href: `/projects/${p.id}` });
+    const overview = projectOverview(p.id, refresh, { limit: 3 });
+    cards.set(p.id, { node: el("li", { class: "project" }, el("h2", {}, title), overview.node), title, overview });
   }
   const c = cards.get(p.id);
-  const { server, ...rest } = p;
-  const text = JSON.stringify(rest);
-  if (text !== c.last) {
-    c.last = text;
-    c.info.replaceChildren(...describe(p));
-  }
-  c.panel.update(server);
+  c.title.textContent = p.name;
+  c.overview.update(p);
   return c.node;
 };
-
-const describe = (p) =>
-  [
-    el("h2", {}, el("a", { href: `/projects/${p.id}` }, p.name)),
-    el("dl", { class: "facts" },
-      el("dt", {}, "현재 브랜치"),
-      el("dd", {}, gitText(p.git)),
-      el("dt", {}, "최근 커밋"),
-      el("dd", {}, p.git?.commit ? `${p.git.commit} ${p.git.subject} (${formatDate(p.git.committedAt)})` : "-"),
-      el("dt", {}, "API 명세"),
-      el("dd", {}, p.spec ? [`v${p.spec.version}, API ${p.spec.apiCount}개${p.spec.eventCount ? `, 이벤트 ${p.spec.eventCount}개` : ""} `, el("span", { class: `tag ${p.spec.stage}` }, STAGES[p.spec.stage])] : el("span", { class: "muted" }, "명세 없음")),
-      el("dt", {}, "마지막 변경"),
-      el("dd", {}, p.spec ? [formatDate(p.spec.lastChangedAt), isRecent(p.spec.lastChangedAt) ? el("span", { class: "tag recent" }, "최근 변경") : null] : "-"),
-    ),
-    p.stale ? el("p", { class: "muted" }, "작업 폴더에 게시 안 된 명세 변경이 있습니다.") : null,
-  ].filter(Boolean);
 
 async function refresh() {
   try {

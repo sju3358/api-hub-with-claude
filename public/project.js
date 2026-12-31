@@ -1,27 +1,12 @@
-import { serverPanel } from "./control.js";
-import { $, STAGES, el, formatDate, getJson, gitText, isRecent, poll, showNotice } from "./common.js";
+import { projectOverview } from "./control.js";
+import { $, KINDS, el, formatDate, getJson, isRecent, poll, showNotice } from "./common.js";
 
 const id = location.pathname.split("/").at(-1);
 const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
-const KINDS = { added: "추가", changed: "변경", removed: "폐기" };
 let publishedAt;
 let running = false;
-const panel = serverPanel(id, () => load());
-$("server").replaceChildren(panel.node);
-
-const renderMeta = (p) => {
-  const s = p.spec;
-  $("meta").replaceChildren(
-    el("dl", { class: "facts" },
-      el("dt", {}, "현재 브랜치"), el("dd", {}, gitText(p.git)),
-      s ? [
-        el("dt", {}, "게시된 명세"),
-        el("dd", {}, `v${s.version} `, el("span", { class: `tag ${s.stage}` }, STAGES[s.stage]), ` ${formatDate(s.publishedAt)} (${s.branch || "-"} ${s.commit})`),
-      ] : null,
-    ),
-    p.stale ? el("p", { class: "muted" }, "작업 폴더에 게시 안 된 명세 변경이 있습니다.") : "",
-  );
-};
+const overview = projectOverview(id, () => load());
+$("overview").replaceChildren(overview.node);
 
 const diffItem = (d) =>
   el("li", {},
@@ -100,15 +85,19 @@ const selectTab = (name) => {
     $(b.dataset.tab).hidden = !on;
   }
 };
+const openTab = () => {
+  const tab = location.hash.slice(1);
+  const found = tab && $("tabs").querySelector(`button:not([hidden])[data-tab="${CSS.escape(tab)}"]`);
+  selectTab(found ? tab : "spec");
+  if (found) $("tabs").scrollIntoView();
+};
 $("tabs").addEventListener("click", (e) => {
   const name = e.target.dataset.tab;
   if (name) history.replaceState(null, "", `#${name}`), selectTab(name);
 });
 
 const renderSpec = async (p) => {
-  const url = `${location.origin}/specs/${id}/openapi.json`;
-  $("spec-url").href = $("spec-url").textContent = url;
-  const spec = await getJson(url);
+  const spec = await getJson(`/specs/${id}/openapi.json`);
   // 호출 주소는 명세의 값 대신 허브가 정한다. 허브가 실행 중인 서버의 현재 포트로 전달한다
   const base = new URL(spec.servers?.[0]?.url ?? "/", location.origin).pathname.replace(/\/$/, "");
   spec.servers = [{ url: `/proxy/${id}${base}` }];
@@ -157,8 +146,7 @@ const load = async () => {
     const p = await getJson(`/api/projects/${id}`);
     document.title = `${p.name} - API 허브`;
     $("name").textContent = p.name;
-    renderMeta(p);
-    panel.update(p.server);
+    overview.update(p);
     renderCall(p.server);
     if (!p.spec) return showNotice(["명세 없음. 하네스에서 API 명세를 게시하면 여기에 표시됩니다."]);
     if (publishedAt === undefined) {
@@ -166,8 +154,8 @@ const load = async () => {
       showNotice([]);
       $("tabs").hidden = false;
       await renderSpec(p);
-      const tab = location.hash.slice(1);
-      selectTab($("tabs").querySelector(`button:not([hidden])[data-tab="${CSS.escape(tab)}"]`) ? tab : "spec");
+      openTab();
+      addEventListener("hashchange", openTab);
     } else showNotice(publishedAt === p.spec.publishedAt ? [] : ["새 명세가 게시되었습니다. 새로고침하면 볼 수 있습니다."]);
   } catch (e) {
     showNotice([e instanceof TypeError ? "허브에 연결할 수 없습니다. 잠시 뒤 다시 시도합니다." : e.message]);

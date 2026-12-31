@@ -1,7 +1,25 @@
 // PC 전체 CPU·메모리·디스크 사용량
 import { statfs } from "node:fs/promises";
+import { createSocket } from "node:dgram";
 import os from "node:os";
 import { parse, resolve } from "node:path";
+
+// 다른 PC에서 접속할 때 쓰는 이 PC의 주소. 연결 경로만 조회하고 실제로 보내지는 않으므로 VPN 등 다른 어댑터와 구분된다
+const findAddress = () =>
+  new Promise((done) => {
+    const socket = createSocket("udp4");
+    const finish = (address) => {
+      socket.close();
+      done(address);
+    };
+    socket.once("error", () => finish(null));
+    socket.connect(53, "8.8.8.8", () => finish(socket.address().address));
+  });
+let address = { at: 0, value: null };
+export const lanAddress = () => {
+  if (Date.now() - address.at > 30_000) address = { at: Date.now(), value: findAddress().catch(() => null) };
+  return address.value;
+};
 
 const snapshot = () =>
   os.cpus().reduce(

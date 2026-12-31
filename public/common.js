@@ -32,6 +32,25 @@ export const formatDate = (value) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
+export const KINDS = { added: "추가", changed: "변경", removed: "폐기" };
+
+// http 주소로 연 화면에서는 브라우저가 clipboard API를 막으므로 예전 방식으로 복사한다
+export const copyButton = (text) => {
+  const b = el("button", { type: "button", class: "btn copy", "aria-label": `${text} 복사` }, "복사");
+  b.addEventListener("click", () => {
+    const area = el("textarea", { readonly: true, class: "offscreen" });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    b.focus();
+    b.textContent = ok ? "복사됨" : "복사 실패";
+    setTimeout(() => { b.textContent = "복사"; }, 1500);
+  });
+  return b;
+};
+
 export const isRecent = (value) => Date.now() - new Date(value).getTime() < 7 * 24 * 60 * 60 * 1000;
 
 export const STAGES = { designed: "설계됨", implemented: "구현됨" };

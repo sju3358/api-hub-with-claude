@@ -11,7 +11,7 @@ import { forward, forwardSocket } from "./proxy.mjs";
 import { createRegistry } from "./registry.mjs";
 import { createServers } from "./servers.mjs";
 import { createSpecStore } from "./specs.mjs";
-import { systemUsage } from "./system.mjs";
+import { lanAddress, systemUsage } from "./system.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const swaggerDir = dirname(createRequire(import.meta.url).resolve("swagger-ui-dist/package.json"));
@@ -81,15 +81,31 @@ export const createHub = ({ registryFile, dataDir, port, ...options }) => {
     return project;
   };
 
-  const summary = async (p) => {
+  // 허브 PC에서 localhost로 열어도 다른 사람에게 그대로 전달할 수 있는 주소를 보여준다
+  const hostOf = async (req) => {
+    const name = hostName(req.headers.host);
+    const local = isIP(name) === 0 || name === "::1" || name.startsWith("127.");
+    return local ? (await lanAddress()) ?? name : name.includes(":") ? `[${name}]` : name;
+  };
+  const serverAddress = async (req, p) => {
+    const port = servers.portOf(p);
+    return port ? `http://${await hostOf(req)}:${port}` : null;
+  };
+
+  const summary = async (p, req) => {
     const spec = store.get(p.id);
     const apis = Object.values(spec?.apis ?? {});
+    const changes = [...Object.entries(spec?.apis ?? {}), ...Object.entries(spec?.removed ?? {}).map(([id, v]) => [id, { ...v, kind: "removed" }])]
+      .map(([id, { kind, method, path, summary: title, changedAt }]) => ({ id, kind, method, path, summary: title, changedAt }))
+      .sort((a, b) => new Date(b.changedAt) - new Date(a.changedAt) || a.id.localeCompare(b.id));
+    const hubPort = /:(\d+)$/.exec(req.headers.host)?.[1] ?? "80";
     const git = await gitInfo(p.path);
     return {
       id: p.id,
       name: p.name,
       git,
       server: await servers.view(p, git),
+      links: { spec: spec && `http://${await hostOf(req)}:${hubPort}/specs/${p.id}/openapi.json`, server: await serverAddress(req, p) },
       stale: store.isStale(p.id, p.specFile, p.readmeFile),
       spec: spec && {
         version: spec.version,
@@ -97,6 +113,8 @@ export const createHub = ({ registryFile, dataDir, port, ...options }) => {
         publishedAt: spec.publishedAt,
         branch: spec.branch,
         commit: spec.commit,
+        changes: changes.slice(0, 5),
+        changeCount: changes.length,
         apiCount: apis.filter((a) => a.method !== "Socket.IO").length,
         eventCount: apis.filter((a) => a.method === "Socket.IO").length,
         lastChangedAt: apis.map((a) => a.changedAt).sort((a, b) => new Date(a) - new Date(b)).at(-1) ?? null,
@@ -105,20 +123,25 @@ export const createHub = ({ registryFile, dataDir, port, ...options }) => {
   };
 
   const routes = [
-    ["GET", /^\/api\/projects$/, async () => {
+    ["GET", /^\/api\/projects$/, async (req) => {
       const { projects, errors } = registry();
-      return { errors, projects: await Promise.all([...projects.values()].map(summary)) };
+      return { errors, projects: await Promise.all([...projects.values()].map((p) => summary(p, req))) };
     }],
     ["GET", /^\/api\/projects\/([^/]+)$/, async (req, id) => {
       const project = findProject(id);
       const spec = store.get(id);
-      return { ...(await summary(project)), apis: spec?.apis ?? {}, removed: spec?.removed ?? {}, readmeHtml: spec ? markdown.render(spec.readme) : "" };
+      return { ...(await summary(project, req)), apis: spec?.apis ?? {}, removed: spec?.removed ?? {}, readmeHtml: spec ? markdown.render(spec.readme) : "" };
     }],
     ["GET", /^\/specs\/([^/]+)\/openapi\.json$/, async (req, id) => {
-      findProject(id);
+      const project = findProject(id);
       const spec = store.get(id);
       if (!spec) throw new HttpError(404, "게시된 명세가 없습니다");
-      return spec.openapi;
+      // 명세만 받아도 바로 호출할 수 있게 localhost 대신 허브에서 켠 서버의 주소를 넣는다
+      const address = await serverAddress(req, project);
+      if (!address) return spec.openapi;
+      const original = spec.openapi.servers?.[0]?.url ?? "/";
+      const base = URL.canParse(original, address) ? new URL(original, address).pathname.replace(/\/$/, "") : "";
+      return { ...spec.openapi, servers: [{ url: address + base, description: "API 허브에서 켠 서버" }] };
     }],
     ["POST", /^\/api\/projects\/([^/]+)\/(start|stop|restart)$/, async (req, id, action) => {
       const project = findProject(id);

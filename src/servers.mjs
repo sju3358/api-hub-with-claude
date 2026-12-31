@@ -369,11 +369,17 @@ export const createServers = ({ registry, dataDir, maxActive = 4, buildTimeout =
     return s.state === "running" ? s.ports.http : null;
   };
 
+  // 꺼져 있으면 켰을 때 쓸 포트
+  const portOf = (project) => {
+    const s = stateOf(project.id);
+    return (ACTIVE.has(s.state) ? s.ports.http : null) ?? project.server.ports.http?.port ?? null;
+  };
+
   // Socket.IO 포트를 따로 등록하지 않았으면 HTTP와 같은 포트를 쓰는 서버로 본다
   const socketPort = (id) => {
     const s = stateOf(id);
     return s.state === "running" ? s.ports.socket ?? s.ports.http : null;
   };
 
-  return { ready, start, stop, restart, view, httpPort, socketPort, logs: (id) => stateOf(id).log.lines, stopAll: () => Promise.all([...states.keys()].filter((id) => ACTIVE.has(states.get(id).state)).map((id) => stop(id, "hub"))) };
+  return { ready, start, stop, restart, view, httpPort, portOf, socketPort, logs: (id) => stateOf(id).log.lines, stopAll: () => Promise.all([...states.keys()].filter((id) => ACTIVE.has(states.get(id).state)).map((id) => stop(id, "hub"))) };
 };
