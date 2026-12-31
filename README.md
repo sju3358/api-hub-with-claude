@@ -2,7 +2,7 @@
 
 여러 백엔드의 API 명세를 한곳에서 보고, 필요한 서버를 켜서 바로 테스트하는 **로컬 네트워크용 API 허브**입니다. [harness-with-claude](https://github.com/sju3358/harness-with-claude)와 함께 쓰도록 만듭니다.
 
-> **현재 상태: 기획 단계입니다.** 아직 실행할 수 있는 코드는 없습니다. 상세 기획은 [docs/PRD.md](docs/PRD.md)에 있습니다.
+> **현재 상태: 개발 중입니다.** 명세 보기, API별 변경일, 브랜치와 PC 리소스 표시까지 동작합니다. 서버 켜기/끄기와 API 테스트는 아직 없습니다. 상세 기획은 [docs/PRD.md](docs/PRD.md), 진행 상황은 [docs/PROGRESS.md](docs/PROGRESS.md)에 있습니다.
 
 ## 해결하려는 문제
 
@@ -10,7 +10,7 @@
 - 프론트엔드 개발자가 테스트하려면 백엔드 개발자가 서버를 직접 띄워 줘야 합니다.
 - 프로젝트마다 명세 형식과 실행 방법이 다릅니다.
 
-## 주요 기능 (예정)
+## 주요 기능
 
 | 기능 | 설명 |
 | --- | --- |
@@ -36,6 +36,31 @@ flowchart LR
 | `harness-with-claude` | 명세와 Mock 모드를 만들고 검증한 뒤 허브에 게시 |
 | 각 백엔드 프로젝트 | 명세 원본(`docs/api/openapi.json`)과 Mock 모드 구현을 보관 |
 | `api-hub-with-claude` | 게시된 명세를 표시하고 서버를 제어 |
+
+## 실행
+
+Node.js 20 이상과 Git이 필요합니다.
+
+```bash
+npm install
+cp projects.example.json projects.local.json   # 프로젝트 ID, 이름, 절대 경로를 적습니다
+npm start                                      # http://<이 PC의 IP>:8000
+```
+
+`projects.local.json`을 고치면 다시 시작하지 않아도 반영됩니다. 포트를 바꾸려면 환경 변수 `HUB_PORT`, 이 PC에서만 접속하려면 `HUB_HOST=127.0.0.1`을 지정합니다.
+
+### 명세 게시
+
+하네스를 쓰는 프로젝트에서 다음을 설정하면 하네스가 단계에 맞춰 자동으로 게시합니다.
+
+1. 환경 변수 `API_HUB_URL=http://localhost:8000`
+2. 프로젝트 `docs/project.md`의 `- 허브 프로젝트 ID:`에 등록한 ID
+
+### 테스트
+
+```bash
+npm test
+```
 
 ## 보안
 

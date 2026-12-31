@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API 허브</title>
+  <link rel="stylesheet" href="/swagger/swagger-ui.css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/swagger/swagger-ui-bundle.js"></script>
+  <script type="module" src="/project.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <a href="/">← 목록</a>
+    <h1 id="name"></h1>
+  </header>
+  <main>
+    <div id="notice" class="notice" role="alert" hidden></div>
+    <section id="meta" class="meta"></section>
+    <nav id="tabs" class="tabs" role="tablist" hidden>
+      <button role="tab" data-tab="spec" aria-controls="spec">API 명세</button>
+      <button role="tab" data-tab="changes" aria-controls="changes">변경일</button>
+      <button role="tab" data-tab="readme" aria-controls="readme">안내 문서</button>
+    </nav>
+    <section id="spec" role="tabpanel" hidden></section>
+    <section id="changes" role="tabpanel" hidden></section>
+    <section id="readme" role="tabpanel" class="doc" hidden></section>
+  </main>
+</body>
+</html>

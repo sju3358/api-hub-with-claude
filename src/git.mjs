@@ -1,0 +1,35 @@
+// 작업 폴더의 Git 상태를 읽기만 함. --no-optional-locks로 index를 갱신하지 않아 진행 중인 작업에 영향이 없음
+import { execFile } from "node:child_process";
+
+const TTL = 5000;
+const cache = new Map();
+
+const git = (path, args) =>
+  new Promise((done) => {
+    execFile("git", ["--no-optional-locks", "-C", path, ...args], { timeout: 10_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (err, out) => done(err ? null : out));
+  });
+
+const read = async (path) => {
+  const [branch, log, status] = await Promise.all([
+    git(path, ["branch", "--show-current"]),
+    git(path, ["log", "-1", "--format=%h%x00%cI%x00%s"]),
+    git(path, ["status", "--porcelain"]),
+  ]);
+  if (branch === null) return null;
+  const [commit, committedAt, subject] = (log ?? "").trim().split("\0");
+  return {
+    branch: branch.trim() || null,
+    commit: commit || null,
+    committedAt: committedAt || null,
+    subject: subject || null,
+    dirty: status === null ? null : status.split("\n").filter(Boolean).length,
+  };
+};
+
+export const gitInfo = (path) => {
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.at < TTL) return hit.value;
+  const value = read(path);
+  cache.set(path, { at: Date.now(), value });
+  return value;
+};

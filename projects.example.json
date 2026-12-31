@@ -1,0 +1,9 @@
+{
+  "projects": [
+    {
+      "id": "sample",
+      "name": "샘플 백엔드",
+      "path": "C:/work/sample-backend"
+    }
+  ]
+}

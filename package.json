@@ -1,0 +1,21 @@
+{
+  "name": "api-hub-with-claude",
+  "version": "0.1.0",
+  "private": true,
+  "description": "로컬 네트워크용 API 명세·서버 제어 허브",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "markdown-it": "^15.3.0",
+    "swagger-ui-dist": "^5.36.0"
+  },
+  "scarfSettings": {
+    "enabled": false
+  }
+}

@@ -14,20 +14,22 @@
 
 ### 1단계. 하네스 규칙과 단계 추가 (`harness-with-claude`, 브랜치 `feat/api-hub`)
 
-- [ ] 1-1 `docs/api/openapi.json` 템플릿, 작성 규칙 검사 `scripts/check-openapi.mjs`
-- [ ] 1-2 `check-api.mjs`, `check-trace.sh`, 승인 해시가 `openapi.json`을 읽게 변경. 전환 전 프로젝트의 md도 계속 지원
-- [ ] 1-3 Mock 모드 규약 `docs/rules/mock-mode.md`, 검증 스크립트 `scripts/check-mock.mjs`, `mock-verify` 스킬
-- [ ] 1-4 게시 스크립트 `scripts/publish-api.mjs`, `api-publish` 스킬
-- [ ] 1-5 기존 스킬, 에이전트, `workflow.md`, README에 단계 반영
-- [ ] 1-6 하네스 자체 테스트 추가와 전체 통과
+- [x] 1-1 `docs/api/openapi.json` 템플릿, 작성 규칙 검사 `scripts/check-openapi.mjs`
+- [x] 1-2 `check-api.mjs`, `check-trace.sh`, 승인 해시가 `openapi.json`을 읽게 변경. 전환 전 프로젝트의 md도 계속 지원
+- [x] 1-3 Mock 모드 규약 `docs/rules/mock-mode.md`, 검증 스크립트 `scripts/check-mock.mjs`, `mock-verify` 스킬
+- [x] 1-4 게시 스크립트 `scripts/publish-api.mjs`, `api-publish` 스킬
+- [x] 1-5 기존 스킬, 에이전트, `workflow.md`, README에 단계 반영
+- [x] 1-6 하네스 자체 테스트 추가와 전체 통과
 - [ ] 1-7 사용자 확인 뒤 커밋·push. push하면 하네스를 쓰는 모든 프로젝트에 업데이트 알림이 뜬다
 
 ### 2단계. 허브: 명세 화면
 
-- [ ] 2-1 서버 골격, 프로젝트 등록, 게시 API와 변경일 계산(F-07)
-- [ ] 2-2 프로젝트 목록·브랜치(F-01), 명세 화면(F-02), PC 리소스(F-05)
+- [x] 2-1 서버 골격, 프로젝트 등록, 게시 API와 변경일 계산(F-07)
+- [x] 2-2 프로젝트 목록·브랜치(F-01), 명세 화면(F-02), PC 리소스(F-05)
 
-### 3단계. 1차 대상 프로젝트 전환
+### 3단계. 1차 대상 프로젝트 전환 (보류)
+
+**사용자가 재개를 요청하기 전에는 그 프로젝트의 파일을 고치지 않는다**(2026-12-31, 다른 작업 진행 중). 4단계 허브 기능은 가상의 샘플 백엔드로 개발하고 검증한다.
 
 - [ ] 3-1 하네스 업데이트, 명세를 `openapi.json`으로 전환
 - [ ] 3-2 Mock 모드 구현과 검증, 허브에 게시
@@ -69,4 +71,7 @@
 
 ## 진행 위치
 
-- 2026-12-31: PRD 확정. 1단계 시작 전.
+- 2026-12-31: 1단계는 1-7만 남음. 하네스 변경은 브랜치 `feat/api-hub`의 작업 트리에 있고 **커밋하지 않았다**(사용자 확인 필요). 검사: `hook-test.sh` 88개, `api-test.mjs` 41개 통과.
+- 2단계 완료. `npm test` 12개 통과, 하네스의 게시 스크립트로 실제 게시와 화면까지 확인.
+- 다음: 하네스 커밋·push 확인(1-7), 그다음 4단계(서버 제어). 4단계는 샘플 백엔드로 개발한다.
+- `vendor/harness/`는 하네스 스크립트의 사본이다. 하네스에서 해당 파일을 고치면 다시 복사한다.
