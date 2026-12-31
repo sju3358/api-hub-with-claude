@@ -86,7 +86,7 @@ export const serverPanel = (id, refresh) => {
       ];
     }
     return [
-      ...Object.entries(MODES).map(([mode, label]) => button(`${label}로 켜기`, () => start(mode), { class: mode === "mock" ? "btn primary" : "btn", disabled: !s.modes.includes(mode) || s.configErrors.length > 0 })),
+      ...Object.entries(MODES).filter(([mode]) => s.modes.includes(mode)).map(([mode, label]) => button(`${label}로 켜기`, () => start(mode), { class: mode === "mock" ? "btn primary" : "btn", disabled: s.configErrors.length > 0 })),
       s.state === "failed" ? toggle : null,
     ];
   };
@@ -95,10 +95,6 @@ export const serverPanel = (id, refresh) => {
     const on = ["starting", "running"].includes(s.state);
     const address = `http://${location.hostname}:${s.ports.http}`;
     const extra = Object.entries(s.ports).filter(([k]) => k !== "http").map(([k, v]) => `${PORT_NAMES[k] ?? k} ${v}`).join(", ");
-    const missing = [
-      s.modes.includes("mock") ? null : "Mock 모드 미구현",
-      s.modes.includes("api") ? null : "API 모드는 외부 장비 연결 확인 전이라 꺼 두었습니다",
-    ].filter(Boolean);
     const idle = ["stopped", "failed"].includes(s.state);
     body.replaceChildren(
       ...[
@@ -117,13 +113,14 @@ export const serverPanel = (id, refresh) => {
         s.state === "conflict" && !s.canUseTemporary ? el("p", { class: "muted" }, "바꿀 수 없는 포트가 있어 임시 포트로 실행할 수 없습니다. 위 포트를 비운 뒤 다시 확인하세요.") : null,
         ...s.configErrors.map((e) => el("p", { class: "problem" }, `등록 정보 오류: ${e}`)),
         el("div", { class: "row" }, actions(s)),
-        idle && missing.length ? el("p", { class: "muted" }, `${missing.join(". ")}.`) : null,
       ].filter(Boolean),
     );
   };
 
   const update = (server) => {
     const { usage: u, ...rest } = server;
+    // 켤 수 있는 모드가 없는 프로젝트는 명세만 보여준다
+    node.hidden = !server.modes.length && !server.configErrors.length && server.state === "stopped";
     usage.textContent = u ? `${u.cpu === null ? "" : `CPU ${u.cpu}%, `}메모리 ${Math.round(u.memory / 1024 ** 2).toLocaleString()}MB` : "";
     const text = JSON.stringify(rest);
     if (!busy && text !== last) {

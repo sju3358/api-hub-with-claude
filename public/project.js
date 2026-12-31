@@ -105,11 +105,12 @@ const renderSpec = async (p) => {
   renderChanges(p);
 };
 
-const renderCall = ({ state, mode, ports }) => {
+const renderCall = ({ state, mode, ports, modes }) => {
   const running = state === "running";
   $("call").textContent = running
     ? `Try it out으로 보내면 실행 중인 서버(${mode === "mock" ? "Mock 모드" : "API 모드, 실제 DB"}, 포트 ${ports.http})가 응답합니다.`
     : "API를 테스트하려면 먼저 서버를 켜세요. 명세는 서버가 꺼져 있어도 볼 수 있습니다.";
+  $("call").hidden = !running && !modes.length;
   $("mock-error").hidden = !(running && mode === "mock");
 };
 
