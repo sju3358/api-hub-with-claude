@@ -13,9 +13,13 @@
   },
   "dependencies": {
     "markdown-it": "^15.3.0",
+    "socket.io-client": "^4.8.4",
     "swagger-ui-dist": "^5.36.0"
   },
   "scarfSettings": {
     "enabled": false
+  },
+  "devDependencies": {
+    "socket.io": "^4.8.4"
   }
 }

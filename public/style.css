@@ -43,6 +43,9 @@ table { width: 100%; border-collapse: collapse; }
 .event summary { cursor: pointer; }
 .event h3 { margin: 14px 0 4px; font-size: 15px; }
 .event pre { margin: 0; padding: 12px; background: var(--bg); overflow-x: auto; }
+.event textarea, .event input, .connect textarea { width: 100%; padding: 8px 10px; border: 1px solid #b7c1cb; border-radius: 6px; font: 13px/1.5 Consolas, "D2Coding", monospace; }
+.connect { margin: 14px 0; }
+.connect label { display: block; margin-top: 10px; }
 .text { white-space: pre-line; }
 .nowrap { white-space: nowrap; }
 .doc { overflow-x: auto; }

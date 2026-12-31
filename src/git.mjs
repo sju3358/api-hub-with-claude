@@ -14,7 +14,8 @@ export const readGit = async (path) => {
   const [branch, log, status] = await Promise.all([
     git(path, ["branch", "--show-current"]),
     git(path, ["log", "-1", "--format=%h%x00%cI%x00%s"]),
-    git(path, ["status", "--porcelain"]),
+    // 캐시처럼 Git에 추가한 적 없는 파일은 코드 변경이 아니므로 세지 않는다
+    git(path, ["status", "--porcelain", "--untracked-files=no"]),
   ]);
   if (branch === null) return null;
   const [commit, committedAt, subject] = (log ?? "").trim().split("\0");

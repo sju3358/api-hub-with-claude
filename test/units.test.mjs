@@ -34,7 +34,7 @@ test("등록 정보 검사", () => {
   };
   assert.deepEqual(errorsOf({}), []);
   assert.deepEqual(errorsOf({ run: undefined, type: "spring-gradle" }), []);
-  for (const bad of [{ ports: { http: 8000 } }, { ports: { http: 8905 } }, { ports: {} }, { ports: { http: 80 } }, { run: "rm" }, { run: undefined }, { modes: ["prod"] }, { env: { A: 1 } }, { readyCheck: "//evil" }, { ports: { http: 18000, socket: { port: 18010, env: "S" } } }]) {
+  for (const bad of [{ ports: { http: 8000 } }, { ports: { http: 8905 } }, { ports: {} }, { ports: { http: 80 } }, { run: 1 }, { mockEnv: { A: 1 } }, { run: undefined }, { modes: ["prod"] }, { env: { A: 1 } }, { readyCheck: "//evil" }, { ports: { http: 18000, socket: { port: 18010, env: "S" } } }]) {
     assert.ok(errorsOf(bad).length, JSON.stringify(bad));
   }
 });

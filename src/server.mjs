@@ -7,7 +7,7 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import MarkdownIt from "markdown-it";
 import { gitInfo } from "./git.mjs";
-import { forward } from "./proxy.mjs";
+import { forward, forwardSocket } from "./proxy.mjs";
 import { createRegistry } from "./registry.mjs";
 import { createServers } from "./servers.mjs";
 import { createSpecStore } from "./specs.mjs";
@@ -15,6 +15,7 @@ import { systemUsage } from "./system.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const swaggerDir = dirname(createRequire(import.meta.url).resolve("swagger-ui-dist/package.json"));
+const socketDir = join(dirname(createRequire(import.meta.url).resolve("socket.io-client/package.json")), "dist");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const STATIC = {
   "/": [root, "public/index.html"],
@@ -22,6 +23,8 @@ const STATIC = {
   "/common.js": [root, "public/common.js"],
   "/project.js": [root, "public/project.js"],
   "/control.js": [root, "public/control.js"],
+  "/realtime.js": [root, "public/realtime.js"],
+  "/socket.io.min.js": [socketDir, "socket.io.min.js"],
   "/style.css": [root, "public/style.css"],
   "/swagger/swagger-ui.css": [swaggerDir, "swagger-ui.css"],
   "/swagger/swagger-ui-bundle.js": [swaggerDir, "swagger-ui-bundle.js"],
@@ -173,6 +176,21 @@ export const createHub = ({ registryFile, dataDir, port, ...options }) => {
       res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ message: status === 500 ? "허브 내부 오류입니다" : e.message }));
     });
+  });
+  server.on("upgrade", (req, socket, head) => {
+    socket.on("error", () => socket.destroy());
+    try {
+      if (!allowedHost(req.headers.host)) throw new HttpError(403, "Forbidden");
+      checkOrigin(req);
+      const [, id, path] = /^\/socket\/([a-z0-9-]+)(\/.*)$/.exec(req.url) ?? [];
+      if (!id) throw new HttpError(404, "Not Found");
+      findProject(id);
+      const target = servers.socketPort(id);
+      if (!target) throw new HttpError(409, "Conflict");
+      forwardSocket(req, socket, head, target, path);
+    } catch (e) {
+      socket.end(`HTTP/1.1 ${e.status ?? 500} Error\r\nConnection: close\r\n\r\n`);
+    }
   });
   return Object.assign(server, { servers });
 };

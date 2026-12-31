@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/swagger/swagger-ui.css">
   <link rel="stylesheet" href="/style.css">
   <script defer src="/swagger/swagger-ui-bundle.js"></script>
+  <script defer src="/socket.io.min.js"></script>
   <script type="module" src="/project.js"></script>
 </head>
 <body>
@@ -21,7 +22,7 @@
     <section id="server"></section>
     <nav id="tabs" class="tabs" role="tablist" hidden>
       <button role="tab" data-tab="spec" aria-controls="spec">API 명세</button>
-      <button role="tab" data-tab="socket" aria-controls="socket" hidden>Socket.IO</button>
+      <button role="tab" data-tab="socket" aria-controls="socket" hidden>실시간</button>
       <button role="tab" data-tab="changes" aria-controls="changes">변경일</button>
       <button role="tab" data-tab="readme" aria-controls="readme">안내 문서</button>
     </nav>

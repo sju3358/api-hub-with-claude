@@ -1,6 +1,7 @@
 // 하네스가 실행하는 게시 명령. 허브 서버가 꺼져 있어도 동작
-// 표준 입력: { id, name, path, stage, branch, commit, openapi, readme }
-// 표준 출력: { registered, changed } 또는 { error, detail }. 실패하면 exit 1
+// 표준 입력: { id, name, path, stage, branch, commit, openapi, readme, mock? }
+//   mock: { command, portEnv, socketPortEnv, env }. 있으면 Mock 모드 켜기 설정을 자동으로 등록
+// 표준 출력: { registered, changed, mockPort } 또는 { error, detail }. 실패하면 exit 1
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,19 +37,43 @@ const lock = async () => {
   throw new Error("다른 게시가 끝나지 않아 중단함");
 };
 
+const PORTS = { from: 8010, to: 8890 };
+const freePort = (projects) => {
+  const used = new Set(projects.flatMap((p) => Object.values(p.ports ?? {}).map((v) => v?.port ?? v)));
+  for (let port = PORTS.from; port <= PORTS.to; port += 10) if (![...used].some((u) => u >= port && u < port + 10)) return port;
+  throw new Error(`배정할 포트가 없음(${PORTS.from}~${PORTS.to})`);
+};
+
+// 사람이 적은 켜기 설정은 건드리지 않고, 자동으로 만든 설정(auto)만 최신 값으로 바꾼다. 포트는 한번 정하면 유지
+const configureMock = (config, entry, mock) => {
+  if (!mock?.command || (!entry.auto && ["modes", "ports", "type", "run"].some((k) => entry[k] !== undefined))) return false;
+  const before = JSON.stringify(entry);
+  const port = entry.ports?.http?.port ?? freePort(config.projects);
+  const boot = /gradlew(?:\.bat)?\s.*?(?::([\w:-]+):)?boot(?:Jar|Run)\b/.exec(mock.command);
+  for (const k of ["type", "module", "run"]) delete entry[k];
+  Object.assign(entry, { auto: true, modes: ["mock"], ports: { http: { port, env: mock.portEnv || "SERVER_PORT" } }, mockEnv: mock.env ?? {} });
+  if (mock.socketPortEnv) entry.ports.socket = { port: port + 1, env: mock.socketPortEnv };
+  if (boot && existsSync(join(entry.path, "gradlew.bat"))) Object.assign(entry, { type: "spring-gradle" }, boot[1] ? { module: boot[1] } : {});
+  else entry.run = mock.command;
+  return JSON.stringify(entry) !== before;
+};
+
 // 등록할 내용을 만들되 저장은 하지 않음. 명세가 거부되면 등록도 남기지 않기 위함
-const prepareRegistry = ({ id, name, path }) => {
+const prepareRegistry = ({ id, name, path, mock }) => {
   const config = existsSync(registryFile) ? JSON.parse(readFileSync(registryFile, "utf8").replace(/^\uFEFF/, "")) : { projects: [] };
   if (!Array.isArray(config.projects)) throw new Error("projects.local.json에 projects 배열이 없음");
   const byId = config.projects.find((p) => p.id === id);
   if (byId) {
     if (!samePath(byId.path, path)) throw new Error(`ID "${id}"는 다른 폴더(${byId.path})가 쓰고 있음. 다른 ID를 쓰거나 허브의 projects.local.json을 고쳐야 함`);
-    return null;
+    const changed = configureMock(config, byId, mock);
+    return { config: changed ? config : null, registered: false, mockPort: changed ? byId.ports.http.port : null };
   }
   const byPath = config.projects.find((p) => typeof p.path === "string" && samePath(p.path, path));
   if (byPath) throw new Error(`이 폴더는 이미 ID "${byPath.id}"로 등록됨. docs/project.md의 허브 프로젝트 ID를 맞춰야 함`);
-  config.projects.push({ id, name: name || id, path: path.replace(/\\/g, "/") });
-  return config;
+  const entry = { id, name: name || id, path: path.replace(/\\/g, "/") };
+  config.projects.push(entry);
+  const changed = configureMock(config, entry, mock);
+  return { config, registered: true, mockPort: changed ? entry.ports.http.port : null };
 };
 
 const main = async () => {
@@ -59,14 +84,14 @@ const main = async () => {
   if (typeof input.path !== "string" || !isAbsolute(input.path)) throw new Error("path는 절대 경로여야 함");
   await lock();
   try {
-    const config = prepareRegistry(input);
+    const { config, registered, mockPort } = prepareRegistry(input);
     const { problems, changed } = createSpecStore(dataDir).publish(input.id, input);
     if (problems) return { error: "명세가 작성 규칙에 맞지 않음", detail: problems };
     if (config) {
       writeFileSync(`${registryFile}.tmp`, `${JSON.stringify(config, null, 2)}\n`);
       renameSync(`${registryFile}.tmp`, registryFile);
     }
-    return { registered: Boolean(config), changed };
+    return { registered, changed, ...(mockPort && { mockPort }) };
   } finally {
     rmSync(lockFile, { force: true });
   }

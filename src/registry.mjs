@@ -26,7 +26,8 @@ const parseServer = (p, hubPort) => {
   const build = p.build ?? preset.build ?? null;
   const run = p.run ?? preset.run ?? null;
   if (build !== null && !isCommand(build)) errors.push("build는 문자열 배열이어야 합니다.");
-  if (modes.length && !isCommand(run)) errors.push("run(문자열 배열) 또는 type이 필요합니다.");
+  const isShell = typeof run === "string" && run.trim() !== "";
+  if (modes.length && !isCommand(run) && !isShell) errors.push("run(문자열 배열이나 명령 한 줄) 또는 type이 필요합니다.");
 
   const ports = {};
   if (p.ports !== undefined && !isObject(p.ports)) errors.push("ports는 객체여야 합니다.");
@@ -48,11 +49,14 @@ const parseServer = (p, hubPort) => {
   if (modes.length && !ports.http) errors.push("ports.http가 필요합니다.");
 
   const env = p.env ?? {};
-  if (!isObject(env) || Object.entries(env).some(([k, v]) => !ENV_NAME.test(k) || typeof v !== "string")) errors.push("env는 이름과 문자열 값이어야 합니다.");
+  const mockEnv = p.mockEnv ?? {};
+  for (const [name, values] of Object.entries({ env, mockEnv })) {
+    if (!isObject(values) || Object.entries(values).some(([k, v]) => !ENV_NAME.test(k) || typeof v !== "string")) errors.push(`${name}는 이름과 문자열 값이어야 합니다.`);
+  }
   const inheritEnv = p.inheritEnv ?? [];
   if (!Array.isArray(inheritEnv) || inheritEnv.some((n) => !ENV_NAME.test(n))) errors.push("inheritEnv는 환경 변수 이름 배열이어야 합니다.");
   if (p.readyCheck !== undefined && !/^\/(?!\/)\S*$/.test(p.readyCheck)) errors.push("readyCheck는 /로 시작하는 경로여야 합니다.");
-  return { modes: Array.isArray(modes) ? modes : [], build, run, libs: preset.libs, ports, env, inheritEnv, readyCheck: p.readyCheck, errors };
+  return { modes: Array.isArray(modes) ? modes : [], build, run, libs: preset.libs, ports, env, mockEnv, inheritEnv, readyCheck: p.readyCheck, errors };
 };
 
 export const createRegistry = (file, hubPort = 8000) => {

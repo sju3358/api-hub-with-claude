@@ -1,9 +1,11 @@
 import { serverPanel } from "./control.js";
-import { $, STAGES, el, fieldRows, formatDate, getJson, gitText, isRecent, poll, showNotice } from "./common.js";
+import { $, STAGES, el, formatDate, getJson, gitText, isRecent, poll, showNotice } from "./common.js";
 
 const id = location.pathname.split("/").at(-1);
+const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 const KINDS = { added: "추가", changed: "변경", removed: "폐기" };
 let publishedAt;
+let running = false;
 const panel = serverPanel(id, () => load());
 $("server").replaceChildren(panel.node);
 
@@ -57,40 +59,18 @@ const renderChanges = (p) => {
   );
 };
 
-const DIRECTIONS = { "server-to-client": "서버 → 클라이언트", "client-to-server": "클라이언트 → 서버" };
-
-const payload = (spec, title, { schema, example, examples }) => {
-  const samples = [...(example === undefined ? [] : [example]), ...Object.values(examples ?? {}).map((e) => e.value)].filter((v) => v !== undefined);
-  return [
-    el("h3", {}, title),
-    el("div", { class: "scroll" }, el("table", {},
-      el("thead", {}, el("tr", {}, ["필드", "타입", "필수", "설명"].map((h) => el("th", { scope: "col" }, h)))),
-      el("tbody", {}, fieldRows(spec, schema).map((f) => el("tr", {},
-        el("td", {}, el("code", {}, f.name)), el("td", {}, f.type), el("td", { class: "nowrap" }, f.required ? "필수" : "선택"), el("td", {}, f.description)))),
-    )),
-    el("h3", {}, "예시"),
-    samples.map((v) => el("pre", {}, el("code", {}, JSON.stringify(v, null, 2)))),
-  ];
-};
-
-const renderSocket = (spec) => {
-  const io = spec["x-socket-io"];
-  $("tabs").querySelector('[data-tab="socket"]').hidden = !io;
-  if (!io) return;
-  $("socket").replaceChildren(
-    el("dl", { class: "facts" },
-      el("dt", {}, "socket.io-client"), el("dd", {}, io.clientVersion),
-      el("dt", {}, "path"), el("dd", {}, el("code", {}, io.path ?? "/socket.io")),
-      el("dt", {}, "연결 방법"), el("dd", { class: "text" }, io.description),
-    ),
-    ...io.events.map((e) => el("details", { class: "event" },
-      el("summary", {}, el("span", { class: "tag" }, DIRECTIONS[e.direction]), " ", el("code", {}, e.name), ` ${e.summary} `, el("span", { class: "muted" }, `${e.id} ${e["x-api-status"]}`)),
-      e.namespace ? el("p", {}, "namespace: ", el("code", {}, e.namespace)) : null,
-      el("p", { class: "text" }, e.description),
-      payload(spec, "데이터", e),
-      e.ack ? [el("p", { class: "text" }, `응답(ack): ${e.ack.description}`), payload(spec, "ack 데이터", e.ack)] : null,
-    )),
-  );
+// 실시간 화면은 SSE나 Socket.IO가 있는 프로젝트에서만 불러온다
+const renderRealtime = async (spec, base) => {
+  const streams = METHODS.flatMap((m) => Object.entries(spec.paths ?? {}).filter(([, item]) => Object.values(item[m]?.responses ?? {}).some((r) => r.content?.["text/event-stream"])).map(([path, item]) => ({ path, method: m, op: item[m] })));
+  if (!streams.length && !spec["x-socket-io"]) return;
+  $("tabs").querySelector('[data-tab="socket"]').hidden = false;
+  try {
+    const { realtimePanel } = await import("./realtime.js");
+    $("socket").replaceChildren(...realtimePanel({ id, spec, streams, base: `/proxy/${id}${base}`, isRunning: () => running }));
+  } catch (e) {
+    console.error(e);
+    $("socket").textContent = "실시간 화면을 불러오지 못했습니다. 허브 서비스를 재시작한 뒤 새로고침하세요.";
+  }
 };
 
 const selectTab = (name) => {
@@ -105,8 +85,6 @@ $("tabs").addEventListener("click", (e) => {
   if (name) history.replaceState(null, "", `#${name}`), selectTab(name);
 });
 
-const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
-
 const renderSpec = async (p) => {
   const url = `${location.origin}/specs/${id}/openapi.json`;
   $("spec-url").href = $("spec-url").textContent = url;
@@ -114,7 +92,7 @@ const renderSpec = async (p) => {
   // 호출 주소는 명세의 값 대신 허브가 정한다. 허브가 실행 중인 서버의 현재 포트로 전달한다
   const base = new URL(spec.servers?.[0]?.url ?? "/", location.origin).pathname.replace(/\/$/, "");
   spec.servers = [{ url: `/proxy/${id}${base}` }];
-  renderSocket(spec);
+  await renderRealtime(spec, base);
   const statuses = new Set();
   for (const item of Object.values(spec.paths ?? {})) {
     delete item.servers;
@@ -145,7 +123,7 @@ const renderSpec = async (p) => {
 };
 
 const renderCall = ({ state, mode, ports, modes }) => {
-  const running = state === "running";
+  running = state === "running";
   $("call").textContent = running
     ? `Try it out으로 보내면 실행 중인 서버(${mode === "mock" ? "Mock 모드" : "API 모드, 실제 DB"}, 포트 ${ports.http})가 응답합니다.`
     : "API를 테스트하려면 먼저 서버를 켜세요. 명세는 서버가 꺼져 있어도 볼 수 있습니다.";

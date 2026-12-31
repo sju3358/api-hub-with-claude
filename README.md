@@ -14,7 +14,7 @@
 
 | 기능 | 설명 |
 | --- | --- |
-| API 명세 | 모든 프로젝트의 OpenAPI 명세를 같은 Swagger UI로 표시. Socket.IO 이벤트는 별도 탭으로 표시 |
+| API 명세 | 모든 프로젝트의 OpenAPI 명세를 같은 Swagger UI로 표시. SSE와 Socket.IO는 `실시간` 탭에서 연결해 이벤트를 주고받음 |
 | 명세 원본 링크 | REST와 Socket.IO가 모두 들어 있는 `openapi.json` 주소를 제공. 코드 생성 도구나 AI에 주소만 전달하면 됨 |
 | 변경 확인 | API마다 마지막 변경일과 바뀐 내용을 표시 |
 | 서버 켜기/끄기 | 웹에서 버튼으로 백엔드 실행과 종료 |
@@ -61,16 +61,17 @@ git config --global harness.apiHubPath <이 저장소의 절대 경로>
 
 ### 서버 켜기 설정
 
-자동 등록된 프로젝트는 명세만 보입니다. 서버를 켜려면 `projects.local.json`에 아래 항목을 추가합니다. 전체 예시는 [projects.example.json](projects.example.json)에 있습니다.
+`docs/project.md`에 Mock 실행 명령이 있으면 게시할 때 포트와 Mock 모드 켜기 설정이 자동으로 등록됩니다(`auto: true`). 게시할 때마다 최신 값으로 바뀌므로 직접 고치려면 `auto`를 지웁니다. API 모드는 자동으로 등록하지 않습니다. 직접 설정할 때는 `projects.local.json`에 아래 항목을 적습니다. 전체 예시는 [projects.example.json](projects.example.json)에 있습니다.
 
 | 항목 | 설명 |
 | --- | --- |
-| `modes` | 켤 수 있는 모드. `mock`은 Mock 검증을 통과한 뒤, `api`는 **실제 장비나 운영 시스템에 연결되지 않는 것을 확인한 뒤** 추가합니다 |
+| `modes` | 켤 수 있는 모드. `api`는 **실제 장비나 운영 시스템에 연결되지 않는 것을 확인한 뒤** 추가합니다 |
 | `ports` | `http`는 필수입니다. 숫자만 적으면 `SERVER_PORT`로 전달합니다. `{ "port": 8011, "env": "SOCKET_PORT" }`처럼 환경 변수 이름을 정할 수 있고, `http` 외의 포트에 `env`가 없으면 바꿀 수 없는 포트로 봅니다 |
 | `type` | `spring-gradle`이면 빌드·실행 명령이 자동으로 정해집니다. JDK 25로 빌드하며, 하위 모듈은 `module`에 적습니다 |
-| `build`, `run` | 다른 스택의 명령. 문자열 배열로 적습니다. `build`는 생략할 수 있습니다 |
+| `build`, `run` | 다른 스택의 명령. 문자열 배열로 적습니다. `run`은 명령 한 줄로도 적을 수 있고, `build`는 생략할 수 있습니다 |
 | `readyCheck` | 준비가 끝나면 200번대로 응답하는 경로. 생략하면 HTTP 응답 여부만 봅니다 |
 | `env` | API 모드에만 적용할 환경 변수 |
+| `mockEnv` | Mock 모드에만 적용할 환경 변수. DB 주소 등을 연결할 수 없는 값으로 덮어써 실제 연결을 막습니다 |
 | `inheritEnv` | API 모드에 넘길 PC 환경 변수 이름. **적지 않은 PC 환경 변수는 전달하지 않으므로** DB 암호 등은 여기에 적습니다 |
 
 포트는 8010부터 10 단위로 배정합니다. 8900~8999는 임시 포트로 쓰므로 배정하지 않습니다.

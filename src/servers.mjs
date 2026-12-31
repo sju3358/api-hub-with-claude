@@ -30,6 +30,7 @@ export class ServerError extends Error {
 
 // .bat은 cmd로만 실행할 수 있다. call이 없으면 gradlew.bat의 실패 코드가 0으로 바뀐다. 명령은 등록 파일에만 있고 웹에서 받지 않는다
 const launch = (command, options) => {
+  if (typeof command === "string") return spawn(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `"${command}"`], { ...options, windowsVerbatimArguments: true });
   if (!/\.(bat|cmd)$/i.test(command[0])) return spawn(command[0], command.slice(1), options);
   const line = command.map((a) => `"${a}"`).join(" ");
   return spawn(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `"call ${line}"`], { ...options, windowsVerbatimArguments: true });
@@ -156,16 +157,19 @@ export const createServers = ({ registry, dataDir, maxActive = 4, buildTimeout =
         env[name] = process.env[name];
       }
       Object.assign(env, project.server.env);
-    }
+    } else Object.assign(env, project.server.mockEnv);
     for (const [name, { env: variable }] of Object.entries(project.server.ports)) if (variable) env[variable] = String(ports[name]);
     env.MOCK_MODE = String(mode === "mock");
     return env;
   };
 
   const spawnStep = (id, s, run, command, project, env) => {
-    const [first, ...rest] = command;
-    const local = resolve(project.path, first);
-    const child = launch([existsSync(local) ? local : first, ...rest], { cwd: project.path, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    let target = command;
+    if (typeof command !== "string") {
+      const local = resolve(project.path, command[0]);
+      target = [existsSync(local) ? local : command[0], ...command.slice(1)];
+    }
+    const child = launch(target, { cwd: project.path, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     s.log.attach(child.stdout);
     s.log.attach(child.stderr);
     run.child = child;
@@ -233,9 +237,9 @@ export const createServers = ({ registry, dataDir, maxActive = 4, buildTimeout =
       if (jars.length !== 1) throw new ServerError(`실행할 jar를 정할 수 없습니다. 찾은 파일: ${jars.join(", ") || "없음"}`);
       jar = join(libs, jars[0]);
     }
-    const command = fill(server.run, { jar });
+    const command = typeof server.run === "string" ? server.run : fill(server.run, { jar });
     s.state = "starting";
-    s.log.add(`${MODE_NAMES[run.mode]}로 실행: ${basename(command[0])}, 포트 ${Object.values(s.ports).join(", ")}`);
+    s.log.add(`${MODE_NAMES[run.mode]}로 실행: ${typeof command === "string" ? command : basename(command[0])}, 포트 ${Object.values(s.ports).join(", ")}`);
     spawnStep(id, s, run, command, project, env);
     let ended = null;
     run.exited.then((r) => { ended = r; });
@@ -365,5 +369,11 @@ export const createServers = ({ registry, dataDir, maxActive = 4, buildTimeout =
     return s.state === "running" ? s.ports.http : null;
   };
 
-  return { ready, start, stop, restart, view, httpPort, logs: (id) => stateOf(id).log.lines, stopAll: () => Promise.all([...states.keys()].filter((id) => ACTIVE.has(states.get(id).state)).map((id) => stop(id, "hub"))) };
+  // Socket.IO 포트를 따로 등록하지 않았으면 HTTP와 같은 포트를 쓰는 서버로 본다
+  const socketPort = (id) => {
+    const s = stateOf(id);
+    return s.state === "running" ? s.ports.socket ?? s.ports.http : null;
+  };
+
+  return { ready, start, stop, restart, view, httpPort, socketPort, logs: (id) => stateOf(id).log.lines, stopAll: () => Promise.all([...states.keys()].filter((id) => ACTIVE.has(states.get(id).state)).map((id) => stop(id, "hub"))) };
 };

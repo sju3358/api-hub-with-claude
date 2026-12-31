@@ -147,6 +147,16 @@ test("Git 정보를 읽어도 작업 폴더의 index를 바꾸지 않음", async
   assert.equal(statSync(index).mtimeMs, old);
 });
 
+test("커밋 안 된 변경은 추적 중인 파일만 셈", async () => {
+  const { readGit } = await import("../src/git.mjs");
+  writeFileSync(join(project, "cache.tmp"), "x");
+  assert.equal((await readGit(project)).dirty, 0);
+  writeFileSync(join(project, "a.txt"), "바뀜");
+  assert.equal((await readGit(project)).dirty, 1);
+  writeFileSync(join(project, "a.txt"), "1");
+  rmSync(join(project, "cache.tmp"));
+});
+
 test("PC 리소스 표시", async () => {
   const s = await (await fetch(`${base}/api/system`)).json();
   assert.ok(s.cpu >= 0 && s.cpu <= 100 && s.memory.used < s.memory.total && s.disks.length);
