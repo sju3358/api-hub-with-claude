@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lintSpec } from "../vendor/harness/check-openapi.mjs";
-import { operations, resolveRef } from "../vendor/harness/lib/openapi.mjs";
+import { operations, resolveRef, socketEvents } from "../vendor/harness/lib/openapi.mjs";
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const MAX_DIFF = 50;
@@ -29,14 +29,20 @@ const canonical = (spec, node, refs = []) => {
 };
 
 const describe = (spec) =>
-  new Map(
-    operations(spec).map(({ id, method, path, op, params, status }) => {
+  new Map([
+    ...operations(spec).map(({ id, method, path, op, params, status }) => {
       const { "x-changed-at": changedAt, parameters: _, security = spec.security, ...rest } = op;
       const content = canonical(spec, { ...rest, security, method, path });
       content.parameters = Object.fromEntries(params.map((p) => [`${p.in}.${p.name}`, canonical(spec, p)]).sort(byText));
       return [id, { method, path, summary: op.summary, tags: op.tags, status, initialChangedAt: changedAt, content }];
     }),
-  );
+    // 연결 방법이 바뀌면 모든 이벤트에 영향이 있으므로 이벤트마다 함께 비교
+    ...socketEvents(spec).map((event) => {
+      const { "x-changed-at": changedAt, ...rest } = event;
+      const { events: _, ...connection } = spec["x-socket-io"];
+      return [event.id, { method: "Socket.IO", path: event.name, summary: event.summary, status: event["x-api-status"], initialChangedAt: changedAt, content: canonical(spec, { ...rest, connection }) }];
+    }),
+  ]);
 
 const flatten = (value, at = "", out = new Map()) => {
   if (value !== null && typeof value === "object" && Object.keys(value).length) {

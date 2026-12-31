@@ -94,7 +94,8 @@ export const createHub = ({ registryFile, dataDir, port, ...options }) => {
         publishedAt: spec.publishedAt,
         branch: spec.branch,
         commit: spec.commit,
-        apiCount: apis.length,
+        apiCount: apis.filter((a) => a.method !== "Socket.IO").length,
+        eventCount: apis.filter((a) => a.method === "Socket.IO").length,
         lastChangedAt: apis.map((a) => a.changedAt).sort((a, b) => new Date(a) - new Date(b)).at(-1) ?? null,
       },
     };

@@ -1,5 +1,5 @@
 import { serverPanel } from "./control.js";
-import { $, STAGES, el, formatDate, getJson, gitText, isRecent, poll, showNotice } from "./common.js";
+import { $, STAGES, el, fieldRows, formatDate, getJson, gitText, isRecent, poll, showNotice } from "./common.js";
 
 const id = location.pathname.split("/").at(-1);
 const KINDS = { added: "추가", changed: "변경", removed: "폐기" };
@@ -57,6 +57,42 @@ const renderChanges = (p) => {
   );
 };
 
+const DIRECTIONS = { "server-to-client": "서버 → 클라이언트", "client-to-server": "클라이언트 → 서버" };
+
+const payload = (spec, title, { schema, example, examples }) => {
+  const samples = [...(example === undefined ? [] : [example]), ...Object.values(examples ?? {}).map((e) => e.value)].filter((v) => v !== undefined);
+  return [
+    el("h3", {}, title),
+    el("div", { class: "scroll" }, el("table", {},
+      el("thead", {}, el("tr", {}, ["필드", "타입", "필수", "설명"].map((h) => el("th", { scope: "col" }, h)))),
+      el("tbody", {}, fieldRows(spec, schema).map((f) => el("tr", {},
+        el("td", {}, el("code", {}, f.name)), el("td", {}, f.type), el("td", { class: "nowrap" }, f.required ? "필수" : "선택"), el("td", {}, f.description)))),
+    )),
+    el("h3", {}, "예시"),
+    samples.map((v) => el("pre", {}, el("code", {}, JSON.stringify(v, null, 2)))),
+  ];
+};
+
+const renderSocket = (spec) => {
+  const io = spec["x-socket-io"];
+  $("tabs").querySelector('[data-tab="socket"]').hidden = !io;
+  if (!io) return;
+  $("socket").replaceChildren(
+    el("dl", { class: "facts" },
+      el("dt", {}, "socket.io-client"), el("dd", {}, io.clientVersion),
+      el("dt", {}, "path"), el("dd", {}, el("code", {}, io.path ?? "/socket.io")),
+      el("dt", {}, "연결 방법"), el("dd", { class: "text" }, io.description),
+    ),
+    ...io.events.map((e) => el("details", { class: "event" },
+      el("summary", {}, el("span", { class: "tag" }, DIRECTIONS[e.direction]), " ", el("code", {}, e.name), ` ${e.summary} `, el("span", { class: "muted" }, `${e.id} ${e["x-api-status"]}`)),
+      e.namespace ? el("p", {}, "namespace: ", el("code", {}, e.namespace)) : null,
+      el("p", { class: "text" }, e.description),
+      payload(spec, "데이터", e),
+      e.ack ? [el("p", { class: "text" }, `응답(ack): ${e.ack.description}`), payload(spec, "ack 데이터", e.ack)] : null,
+    )),
+  );
+};
+
 const selectTab = (name) => {
   for (const b of $("tabs").querySelectorAll("button")) {
     const on = b.dataset.tab === name;
@@ -72,10 +108,13 @@ $("tabs").addEventListener("click", (e) => {
 const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 
 const renderSpec = async (p) => {
-  const spec = await getJson(`/specs/${id}/openapi.json`);
+  const url = `${location.origin}/specs/${id}/openapi.json`;
+  $("spec-url").href = $("spec-url").textContent = url;
+  const spec = await getJson(url);
   // 호출 주소는 명세의 값 대신 허브가 정한다. 허브가 실행 중인 서버의 현재 포트로 전달한다
   const base = new URL(spec.servers?.[0]?.url ?? "/", location.origin).pathname.replace(/\/$/, "");
   spec.servers = [{ url: `/proxy/${id}${base}` }];
+  renderSocket(spec);
   const statuses = new Set();
   for (const item of Object.values(spec.paths ?? {})) {
     delete item.servers;
@@ -129,7 +168,7 @@ const load = async () => {
       $("tabs").hidden = false;
       await renderSpec(p);
       const tab = location.hash.slice(1);
-      selectTab(["spec", "changes", "readme"].includes(tab) ? tab : "spec");
+      selectTab($("tabs").querySelector(`button:not([hidden])[data-tab="${CSS.escape(tab)}"]`) ? tab : "spec");
     } else showNotice(publishedAt === p.spec.publishedAt ? [] : ["새 명세가 게시되었습니다. 새로고침하면 볼 수 있습니다."]);
   } catch (e) {
     showNotice([e instanceof TypeError ? "허브에 연결할 수 없습니다. 잠시 뒤 다시 시도합니다." : e.message]);

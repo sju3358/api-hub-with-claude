@@ -32,7 +32,7 @@ const describe = (p) =>
       el("dt", {}, "최근 커밋"),
       el("dd", {}, p.git?.commit ? `${p.git.commit} ${p.git.subject} (${formatDate(p.git.committedAt)})` : "-"),
       el("dt", {}, "API 명세"),
-      el("dd", {}, p.spec ? [`v${p.spec.version}, API ${p.spec.apiCount}개 `, el("span", { class: `tag ${p.spec.stage}` }, STAGES[p.spec.stage])] : el("span", { class: "muted" }, "명세 없음")),
+      el("dd", {}, p.spec ? [`v${p.spec.version}, API ${p.spec.apiCount}개${p.spec.eventCount ? `, 이벤트 ${p.spec.eventCount}개` : ""} `, el("span", { class: `tag ${p.spec.stage}` }, STAGES[p.spec.stage])] : el("span", { class: "muted" }, "명세 없음")),
       el("dt", {}, "마지막 변경"),
       el("dd", {}, p.spec ? [formatDate(p.spec.lastChangedAt), isRecent(p.spec.lastChangedAt) ? el("span", { class: "tag recent" }, "최근 변경") : null] : "-"),
     ),

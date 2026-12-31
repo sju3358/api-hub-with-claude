@@ -68,6 +68,7 @@
 - 게시는 HTTP가 아니라 허브 경로의 `src/publish.mjs` 실행으로 한다(PRD v0.6).
 - 4단계 완료. `npm test` 43개 통과(샘플 백엔드를 실제로 켜고 끔). Java 17로 설정한 임시 Spring 프로젝트의 JDK 25 빌드·실행과, 브라우저에서 켜기·Try it out·에러 지정·끄기를 확인.
 - 5-2 완료. 서비스로 실행 중인 허브에서 임시 Spring 프로젝트의 빌드·실행·종료 확인. 허브 코드를 고치면 관리자 권한으로 `Restart-Service api-hub`가 필요하다.
+- Socket.IO 명세 추가: `openapi.json`의 `x-socket-io`에 적고(하네스 `docs/rules/api-spec.md`), 허브는 `Socket.IO` 탭과 변경일에 표시한다. 명세 원본 링크 하나로 REST와 함께 전달된다. `npm test` 46개, 하네스 `api-test.mjs` 55개 통과. 실제 Socket.IO 서버로는 확인하지 않음.
 - 허브 경로(`git config --global harness.apiHubPath`)는 아직 저장하지 않았다. 사용자가 나중에 설정한다. 첫 게시 전에 필요하다.
 - 다음: 3단계는 사용자가 요청할 때까지 보류.
 - 제한: Swagger 화면은 SSE처럼 끝나지 않는 응답을 실시간으로 보여주지 못한다. SSE는 프로젝트 주소로 직접 연결해 확인한다.

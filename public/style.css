@@ -31,14 +31,19 @@ dd .tag { margin-left: 2px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
 .tabs button { padding: 8px 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; cursor: pointer; }
 .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--ink); font-weight: 600; }
-#spec, #changes, .doc { padding: 16px 20px; background: #fff; border: 1px solid var(--line); border-top: 0; }
+#spec, #socket, #changes, .doc { padding: 16px 20px; background: #fff; border: 1px solid var(--line); border-top: 0; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
-#changes th, #changes td, .doc th, .doc td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+#socket th, #socket td, #changes th, #changes td, .doc th, .doc td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 #changes tr.recent td:first-child { font-weight: 600; }
 #changes ul { margin: 8px 0; padding-left: 0; list-style: none; }
 #changes li { padding: 3px 0; }
 .values { padding-left: 46px; overflow-wrap: anywhere; }
+.event { padding: 12px 0; border-top: 1px solid var(--line); }
+.event summary { cursor: pointer; }
+.event h3 { margin: 14px 0 4px; font-size: 15px; }
+.event pre { margin: 0; padding: 12px; background: var(--bg); overflow-x: auto; }
+.text { white-space: pre-line; }
 .nowrap { white-space: nowrap; }
 .doc { overflow-x: auto; }
 .doc pre { padding: 12px; background: var(--bg); overflow-x: auto; }

@@ -8,7 +8,7 @@ export const el = (tag, props = {}, ...children) => {
     if (k === "class") node.className = v;
     else node.setAttribute(k, v === true ? "" : v);
   }
-  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  node.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 };
 
@@ -58,4 +58,48 @@ export const postJson = async (url, body = {}) => {
   const result = await res.json();
   if (!res.ok) throw new Error(result.message);
   return result;
+};
+
+// 스키마를 화면에 보여줄 필드 목록으로 펼친다
+const resolve = (spec, node) => {
+  let cur = node;
+  for (let i = 0; typeof cur?.$ref === "string" && i < 20; i += 1) {
+    cur = cur.$ref.slice(2).split("/").reduce((o, k) => o?.[k.replace(/~1/g, "/").replace(/~0/g, "~")], spec);
+  }
+  return cur ?? {};
+};
+
+const parts = (s) => [...(s.allOf ?? []), ...(s.oneOf ?? []), ...(s.anyOf ?? [])];
+
+const typeText = (spec, node, depth = 0) => {
+  const s = resolve(spec, node);
+  if (depth > 5) return "";
+  const types = [s.type ?? []].flat().map((t) => (t === "array" ? `${typeText(spec, s.items, depth + 1)}[]` : t));
+  if (!types.length) types.push(...parts(s).map((p) => typeText(spec, p, depth + 1)));
+  const values = s.const !== undefined ? [s.const] : s.enum;
+  const text = [...new Set(types)].filter(Boolean).join(" | ");
+  return `${text}${s.format ? ` (${s.format})` : ""}${values ? ` ${values.map((v) => JSON.stringify(v)).join(", ")}` : ""}`.trim();
+};
+
+// 자기 자신을 참조하는 스키마는 한 번만 펼친다
+const fields = (spec, node, prefix, seen) => {
+  const s = resolve(spec, node);
+  if (seen.includes(s)) return [];
+  const next = [...seen, s];
+  return [
+    ...Object.entries(s.properties ?? {}).flatMap(([key, prop]) => {
+      const name = prefix ? `${prefix}.${key}` : key;
+      return [
+        { name, type: typeText(spec, prop), required: (s.required ?? []).includes(key), description: prop.description ?? resolve(spec, prop).description ?? "" },
+        ...fields(spec, prop, name, next),
+      ];
+    }),
+    ...(s.items ? fields(spec, s.items, `${prefix}[]`, next) : []),
+    ...parts(s).flatMap((p) => fields(spec, p, prefix, next)),
+  ];
+};
+
+export const fieldRows = (spec, schema) => {
+  const rows = fields(spec, schema, "", []);
+  return rows.length ? rows : [{ name: "(값)", type: typeText(spec, schema), required: true, description: resolve(spec, schema).description ?? "" }];
 };

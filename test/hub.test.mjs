@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createHub } from "../src/server.mjs";
+import { fieldRows } from "../public/common.js";
 import { createSpecStore } from "../src/specs.mjs";
 
 const sample = () => JSON.parse(readFileSync(new URL("sample.openapi.json", import.meta.url), "utf8"));
@@ -76,6 +77,18 @@ test("게시하면 명세와 안내 문서가 표시되고 HTML은 실행되지 
   assert.equal(p.spec.stage, "designed");
   assert.ok(!p.readmeHtml.includes("<script>") && !p.readmeHtml.includes('href="javascript'));
   assert.equal((await (await fetch(`${base}/specs/sample/openapi.json`)).json()).openapi, "3.1.0");
+});
+
+test("화면이 불러오는 파일을 모두 제공", async () => {
+  const seen = new Set(["/", "/projects/sample"]);
+  for (const path of seen) {
+    const res = await fetch(`${base}${path}`);
+    assert.equal(res.status, 200, path);
+    const text = await res.text();
+    if (path.startsWith("/swagger/")) continue;
+    for (const m of text.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"|from "\.(\/[^"]+)"/g)) seen.add(m[1] ?? m[2]);
+  }
+  assert.ok(seen.has("/common.js"));
 });
 
 test("작성 규칙에 어긋난 명세는 거부하고 기존 게시본 유지", async () => {
@@ -190,6 +203,32 @@ test("변경일: 첫 게시는 x-changed-at 날짜를 쓰고, 이후 이 값만 
   );
   assert.deepEqual(changed, []);
   assert.equal(record.apis["API-001"].changedAt, "2025-12-01");
+});
+
+const addEvents = (s) => {
+  const event = { direction: "server-to-client", "x-api-status": "신규", summary: "샘플 변경", description: "샘플이 바뀔 때 보낸다.", schema: { $ref: "#/components/schemas/Sample" }, example: { id: 1, name: "샘플", memo: null, createdAt: "2026-01-01T09:00:00+09:00" } };
+  s["x-socket-io"] = { clientVersion: "4.x", description: "연결 방법", events: [{ ...event, id: "EVT-001", name: "sample:changed" }, { ...event, id: "EVT-002", name: "sample:count", schema: { type: "integer" }, example: 1 }] };
+};
+
+test("변경일: Socket.IO 이벤트도 추가·변경·삭제를 기록", () => {
+  assert.deepEqual(publishTwice("io-add", addEvents).changed, [{ id: "EVT-001", kind: "added" }, { id: "EVT-002", kind: "added" }]);
+  const edit = publishTwice("io-edit", (s) => { s.components.schemas.Sample.properties.name.maxLength = 60; }, addEvents);
+  assert.deepEqual(edit.changed, [{ id: "API-001", kind: "changed" }, { id: "EVT-001", kind: "changed" }]);
+  assert.equal(edit.record.apis["EVT-002"].changedAt, T1.toISOString());
+  assert.deepEqual(publishTwice("io-conn", (s) => { s["x-socket-io"].clientVersion = "5.x"; }, addEvents).changed.map((c) => c.id), ["EVT-001", "EVT-002"]);
+  const gone = publishTwice("io-gone", (s) => { s["x-socket-io"].events.pop(); }, addEvents);
+  assert.deepEqual(gone.changed, [{ id: "EVT-002", kind: "removed" }]);
+  assert.equal(gone.record.removed["EVT-002"].path, "sample:count");
+});
+
+test("Socket.IO 데이터 구조를 필드 목록으로 표시", () => {
+  const s = sample();
+  s.components.schemas.Sample.properties.children = { type: "array", description: "하위", items: { $ref: "#/components/schemas/Sample" } };
+  const rows = fieldRows(s, { type: "object", required: ["item"], properties: { item: { $ref: "#/components/schemas/Sample" } } });
+  assert.deepEqual(rows.map((r) => r.name), ["item", "item.id", "item.name", "item.memo", "item.createdAt", "item.children"]);
+  assert.deepEqual([rows[0].required, rows[3].type, rows[5].required, rows[5].type], [true, "string | null", false, "object[]"]);
+  assert.deepEqual(fieldRows(s, { type: "integer" }).map((r) => [r.name, r.type]), [["(값)", "integer"]]);
+  assert.ok(fieldRows(s, { oneOf: [{ $ref: "#/components/schemas/Sample" }, { type: "null" }] }).some((r) => r.name === "id"));
 });
 
 test("자기 자신을 참조하는 스키마도 비교 가능", () => {
